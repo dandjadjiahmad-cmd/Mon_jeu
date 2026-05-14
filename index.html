@@ -1,0 +1,2002 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AfrikaQuiz 🌍</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet"/>
+<style>
+/* ══════════════════════════════════════════════════════════════════════
+   VARIABLES — thème sombre (défaut) et thème clair
+══════════════════════════════════════════════════════════════════════ */
+:root {
+  --bg:       #0D1117;
+  --card:     #161B22;
+  --border:   #30363D;
+  --muted:    #21262D;
+  --text:     #E6EDF3;
+  --gray:     #8B949E;
+  --gold:     #FFD700;
+  --orange:   #FF6B35;
+  --teal:     #4ECDC4;
+  --red:      #FF6B6B;
+  --green-bg: #0A2218;
+  --red-bg:   #220A0A;
+  --shadow:   #00000099;
+}
+[data-theme="light"] {
+  --bg:       #F4F6F8;
+  --card:     #FFFFFF;
+  --border:   #D1D9E0;
+  --muted:    #EBF0F4;
+  --text:     #1A202C;
+  --gray:     #6B7280;
+  --green-bg: #D1FAE5;
+  --red-bg:   #FEE2E2;
+  --shadow:   #0000001a;
+}
+
+/* ── RESET ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  min-height: 100vh;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'DM Sans', sans-serif;
+  color: var(--text);
+  overflow-x: hidden;
+  padding: 20px;
+  transition: background .3s, color .3s;
+}
+
+/* ── BLOBS DÉCORATIFS ─────────────────────────────────────────────── */
+.blob { position: fixed; border-radius: 50%; pointer-events: none; z-index: 0; }
+.blob-1 { top:-140px; left:-140px; width:420px; height:420px;
+  background: radial-gradient(circle, #1a2e1a, transparent 70%); }
+.blob-2 { bottom:-120px; right:-120px; width:380px; height:380px;
+  background: radial-gradient(circle, #1a1a30, transparent 70%); }
+
+#app { position: relative; z-index: 1; width: 100%; max-width: 520px; }
+
+/* ── GESTION DES ÉCRANS ───────────────────────────────────────────── */
+.screen { display: none; }
+.screen.active { display: block; animation: fadeUp .45s ease; }
+
+/* ── ANIMATIONS ───────────────────────────────────────────────────── */
+@keyframes fadeUp     { from{opacity:0;transform:translateY(20px)} to{opacity:1;transform:translateY(0)} }
+@keyframes fadeOut    { from{opacity:1;transform:translateY(0)}     to{opacity:0;transform:translateY(-16px)} }
+@keyframes slideRight { from{opacity:0;transform:translateX(30px)}  to{opacity:1;transform:translateX(0)} }
+@keyframes pop        { 0%,100%{transform:scale(1)} 50%{transform:scale(1.12)} }
+@keyframes shake      { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-7px)} 75%{transform:translateX(7px)} }
+@keyframes floatUp    { 0%{opacity:1;transform:translateY(0) scale(1)} 100%{opacity:0;transform:translateY(-150px) scale(0.2)} }
+@keyframes glow       { 0%,100%{box-shadow:0 0 12px #FFD70033} 50%{box-shadow:0 0 28px #FFD70088} }
+@keyframes slideIn    { from{opacity:0;transform:translateX(-16px)} to{opacity:1;transform:translateX(0)} }
+@keyframes timerPulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+@keyframes badgePop   { 0%{transform:scale(0) rotate(-20deg)} 70%{transform:scale(1.2) rotate(5deg)} 100%{transform:scale(1) rotate(0)} }
+@keyframes xpFill     { from{width:0} }
+@keyframes bonusPop   { 0%{opacity:0;transform:scale(.5) translateY(0)} 60%{opacity:1;transform:scale(1.2) translateY(-20px)} 100%{opacity:0;transform:scale(.8) translateY(-50px)} }
+
+/* ── TRANSITION ENTRE QUESTIONS ──────────────────────────────────── */
+#screen-game .card { will-change: opacity, transform; }
+
+/* ── CARD ─────────────────────────────────────────────────────────── */
+.card {
+  background: var(--card);
+  border-radius: 24px; padding: 28px;
+  border: 1px solid var(--border);
+  box-shadow: 0 24px 64px var(--shadow);
+  transition: background .3s, border-color .3s;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   TOOLBAR FLOTTANTE (son + thème)
+══════════════════════════════════════════════════════════════════════ */
+.toolbar {
+  position: fixed; bottom: 18px; right: 18px; z-index: 100;
+  display: flex; gap: 8px;
+}
+.toolbar-btn {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 99px; padding: 8px 14px; cursor: pointer;
+  font-size: 17px; color: var(--gray);
+  transition: border-color .2s, background .3s;
+  box-shadow: 0 4px 16px var(--shadow);
+}
+.toolbar-btn:hover { border-color: var(--gold); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   ÉCRAN ACCUEIL
+══════════════════════════════════════════════════════════════════════ */
+.intro-icon  { font-size: 60px; text-align: center; margin-bottom: 4px; }
+.intro-title { font-family: 'Syne', sans-serif; font-size: 38px; font-weight: 800;
+               text-align: center; margin-bottom: 6px; }
+.intro-title span { color: var(--gold); }
+.intro-sub   { color: var(--gray); text-align: center; line-height: 1.6; margin-bottom: 20px; font-size: 14px; }
+
+/* Record & XP bar */
+.best-score-row {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin-bottom: 16px;
+}
+.best-score-chip {
+  background: var(--muted); border: 1px solid var(--border);
+  border-radius: 99px; padding: 5px 16px; font-size: 13px; color: var(--gray);
+}
+.best-score-chip b { color: var(--gold); font-family: 'Syne', sans-serif; }
+
+/* Niveau et XP */
+.level-row {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 20px;
+}
+.level-badge {
+  background: linear-gradient(135deg,var(--orange),var(--gold));
+  border-radius: 99px; padding: 4px 14px;
+  font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 800;
+  color: #000; white-space: nowrap;
+}
+.xp-wrap { flex:1; }
+.xp-bar-track { height: 6px; background: var(--muted); border-radius: 99px; overflow: hidden; margin-bottom: 3px; }
+.xp-bar-fill  { height: 100%; background: linear-gradient(90deg,var(--orange),var(--gold));
+                border-radius: 99px; animation: xpFill .8s ease; transition: width .4s ease; }
+.xp-label { font-size: 11px; color: var(--gray); text-align: right; }
+
+/* Sélecteur de mode */
+.section-label { color: var(--gray); font-size: 12px; font-weight: 600;
+                 letter-spacing:.06em; text-transform: uppercase; margin-bottom: 8px; }
+.mode-row { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+.btn-mode {
+  flex: 1 1 calc(50% - 4px);   /* 2 boutons par ligne max */
+  min-width: 0;
+  padding: 13px 8px;
+  background: var(--bg); border: 2px solid var(--border); border-radius: 14px;
+  color: var(--gray); font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 800;
+  cursor: pointer; text-align: center; transition: all .2s;
+  white-space: normal; word-break: keep-all;
+}
+.btn-mode .mode-emoji { font-size: 20px; display: block; margin-bottom: 3px; }
+.btn-mode .mode-sub   { font-family:'DM Sans',sans-serif; font-size:10px; font-weight:400;
+                        color:var(--gray); display:block; margin-top:3px; line-height:1.3; }
+/* État actif — une seule couleur sobre */
+.btn-mode.sel-normal,
+.btn-mode.sel-hard,
+.btn-mode.sel-capital,
+.btn-mode.sel-region,
+.btn-mode.sel-multi  { border-color:var(--teal); color:var(--teal); background:#0A2218; }
+
+/* Sélecteur de sous-région (mode région) */
+.region-select-wrap { margin-bottom: 16px; display:none; }
+.region-select-wrap.visible { display:block; }
+.region-select {
+  width:100%; padding: 10px 14px;
+  background: var(--bg); border: 1px solid var(--border); border-radius: 12px;
+  color: var(--text); font-family:'DM Sans',sans-serif; font-size:14px; cursor:pointer;
+  transition: border-color .2s;
+}
+.region-select:focus { outline:none; border-color: var(--teal); }
+
+/* Boîte de règles */
+.rules-box {
+  background: var(--bg); border-radius: 16px; padding: 16px;
+  border: 1px solid var(--muted);
+  display: grid; grid-template-columns: repeat(4,1fr); gap: 6px; margin-bottom: 24px;
+}
+.rule-item { text-align: center; }
+.rule-icon { font-size: 22px; margin-bottom: 2px; }
+.rule-val  { font-family:'Syne',sans-serif; font-weight:800; font-size:15px; }
+.rule-lbl  { color:var(--gray); font-size:10px; }
+
+/* ── MENU DÉROULANT BADGES ─────────────────────────────────────── */
+.badges-summary {
+  display: flex; align-items: center; justify-content: space-between;
+  background: var(--muted); border: 1px solid var(--border);
+  border-radius: 12px; padding: 10px 14px; cursor: pointer;
+  margin-bottom: 6px; transition: border-color .2s;
+  user-select: none;
+}
+.badges-summary:hover { border-color: var(--gold); }
+.badges-summary-left { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--text); font-weight:600; }
+.badges-summary-icons { font-size:16px; letter-spacing:2px; }
+.badges-summary-arrow { font-size:11px; color:var(--gray); transition: transform .25s; }
+.badges-summary-arrow.open { transform: rotate(180deg); }
+
+.badges-dropdown {
+  background: var(--bg); border: 1px solid var(--border);
+  border-radius: 12px; overflow: hidden;
+  max-height: 0; transition: max-height .3s ease, opacity .3s ease;
+  opacity: 0; margin-bottom: 16px;
+}
+.badges-dropdown.open { max-height: 500px; opacity: 1; }
+
+.badge-row-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 14px; border-bottom: 1px solid var(--border);
+  transition: background .15s;
+}
+.badge-row-item:last-child { border-bottom: none; }
+.badge-row-item.locked { opacity: .4; }
+.badge-row-icon { font-size: 20px; width: 28px; text-align:center; }
+.badge-row-info { flex: 1; }
+.badge-row-name { font-size: 13px; font-weight: 700; color: var(--text); }
+.badge-row-name.unlocked { color: var(--gold); }
+.badge-row-desc { font-size: 11px; color: var(--gray); margin-top: 1px; }
+.badge-row-level { font-size: 10px; color: var(--orange); font-weight: 700;
+                   background: #1a0f00; border-radius: 99px; padding: 2px 7px; white-space:nowrap; }
+
+/* Badges dans les résultats */
+.new-badges { display:flex; flex-wrap:wrap; gap:8px; justify-content:center; margin-bottom:16px; min-height:0; }
+.new-badge-item {
+  background:#1a1000; border:1px solid var(--gold);
+  border-radius:12px; padding:8px 14px; text-align:center;
+  animation:badgePop .5s ease both;
+}
+.new-badge-item .badge-icon { font-size:24px; }
+.new-badge-item .badge-name { font-size:11px; color:var(--gold); font-weight:700; display:block; margin-top:2px; }
+
+/* Stats badges (simple liste) */
+.badges-row { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:18px; min-height:28px; }
+.badge-chip { background:var(--muted); border:1px solid var(--border); border-radius:99px; padding:3px 10px; font-size:12px; color:var(--gray); }
+.badge-chip.unlocked { background:#1a1000; border-color:var(--gold); color:var(--gold); }
+
+/* ── BOUTONS PRIMAIRE / SECONDAIRE ────────────────────────────────── */
+.btn-primary {
+  width:100%; padding: 15px 0;
+  background: linear-gradient(135deg,var(--orange),var(--gold));
+  border:none; border-radius:14px; color:#000;
+  font-size:16px; font-weight:800; font-family:'Syne',sans-serif;
+  cursor:pointer; box-shadow: 0 8px 24px #FF6B3540;
+  transition: transform .2s, box-shadow .2s;
+}
+.btn-primary:hover { transform:translateY(-3px); box-shadow: 0 12px 30px #FF6B3560; }
+
+.btn-secondary {
+  width:100%; padding:12px 0;
+  background:transparent; border:1px solid var(--border); border-radius:14px;
+  color:var(--gray); font-size:14px; font-family:'DM Sans',sans-serif;
+  font-weight:600; cursor:pointer;
+  transition: transform .2s, border-color .2s; margin-top:8px;
+}
+.btn-secondary:hover { transform:translateY(-2px); border-color:var(--gray); }
+
+/* ══════════════════════════════════════════════════════════════════════
+   ÉCRAN JEU — BARRE DU HAUT
+══════════════════════════════════════════════════════════════════════ */
+.top-bar { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+.q-counter { font-family:'DM Sans',sans-serif; color:var(--gray); font-size:12px; white-space:nowrap; }
+.progress-wrap { flex:1; height:6px; background:var(--muted); border-radius:99px; overflow:hidden; }
+.progress-bar  { height:100%; background:linear-gradient(90deg,var(--orange),var(--gold));
+                 border-radius:99px; transition:width .4s ease; }
+.coins-display {
+  display:flex; align-items:center; gap:5px;
+  background:var(--card); border:1px solid var(--border);
+  border-radius:99px; padding:4px 12px; animation:glow 2s infinite;
+}
+.coins-display .coin-val { font-family:'Syne',sans-serif; font-weight:800; color:var(--gold); font-size:16px; }
+.streak-badge { background:#FF6B3522; color:var(--orange); border-radius:99px;
+                padding:2px 7px; font-size:11px; font-weight:700; }
+
+/* ── MODE BADGE ─────────────────────────────────────────────────── */
+.mode-badge { display:inline-block; font-size:11px; font-weight:700;
+              border-radius:99px; padding:2px 10px; margin-bottom:8px;
+              background:#0A2218; color:var(--teal); border:1px solid var(--teal); }
+
+/* ── TIMER SVG ───────────────────────────────────────────────────── */
+.timer-wrap { display:flex; justify-content:center; margin-bottom:8px; position:relative; }
+.timer-svg  { transform:rotate(-90deg); }
+.timer-track { fill:none; stroke:var(--muted); stroke-width:4; }
+.timer-arc   { fill:none; stroke-width:4; stroke-linecap:round;
+               transition:stroke-dashoffset .25s linear, stroke .5s; }
+.timer-num {
+  position:absolute; top:50%; left:50%; transform:translate(-50%,-50%);
+  font-family:'Syne',sans-serif; font-weight:800; font-size:15px;
+  color:var(--text); pointer-events:none;
+}
+.timer-num.urgent { color:var(--red); animation:timerPulse .5s infinite; }
+
+/* ── DRAPEAU ─────────────────────────────────────────────────────── */
+.flag-big  { font-size:88px; text-align:center; line-height:1; margin-bottom:4px;
+             transition:filter .4s; }
+.flag-hard { font-size:88px; text-align:center; line-height:1; margin-bottom:4px;
+             filter:blur(3px) saturate(0.45) brightness(0.75); transition:filter .4s; }
+.flag-hard.revealed { filter:none; }
+
+.guess-label { text-align:center; color:var(--gray); margin-bottom:6px; font-size:13px; }
+
+/* ── ANECDOTE POST-RÉPONSE ───────────────────────────────────────── */
+.anecdote-box {
+  background:var(--muted); border:1px solid var(--border);
+  border-radius:12px; padding:10px 14px; margin-top:10px;
+  font-size:13px; color:var(--gray); line-height:1.5;
+  animation:fadeUp .4s ease;
+}
+.anecdote-box b { color:var(--teal); }
+
+/* ── INDICES ─────────────────────────────────────────────────────── */
+.hints-row { display:flex; gap:7px; justify-content:center; flex-wrap:wrap; margin-bottom:18px; }
+.btn-hint {
+  background:var(--muted); border:1px solid var(--border); border-radius:99px;
+  padding:4px 12px; color:var(--gray); font-size:12px;
+  font-family:'DM Sans',sans-serif; cursor:pointer;
+  transition:transform .18s, border-color .18s;
+}
+.btn-hint:hover { transform:scale(1.06); border-color:var(--orange); }
+.btn-hint .hint-cost { color:var(--orange); font-size:10px; margin-left:3px; }
+.hint-chip {
+  background:var(--bg); border:1px solid #FFD70055; border-radius:99px;
+  padding:4px 12px; color:var(--gold); font-size:12px;
+  font-weight:600; font-family:'DM Sans',sans-serif;
+}
+
+/* ── JOKER 50/50 ─────────────────────────────────────────────────── */
+.joker-row { display:flex; justify-content:center; margin-bottom:14px; }
+.btn-joker {
+  background:var(--muted); border:1px solid var(--border); border-radius:99px;
+  padding:5px 16px; font-size:12px; color:var(--gray);
+  font-family:'DM Sans',sans-serif; cursor:pointer;
+  transition:all .18s; display:flex; align-items:center; gap:6px;
+}
+.btn-joker:hover:not(:disabled) { border-color:#A78BFA; color:#A78BFA; transform:scale(1.05); }
+.btn-joker:disabled { opacity:.4; cursor:default; }
+.btn-joker.used { opacity:.3; }
+
+/* ── OPTIONS ─────────────────────────────────────────────────────── */
+.options-grid { display:grid; grid-template-columns:1fr 1fr; gap:9px; }
+.btn-opt {
+  background:var(--bg); border:1px solid var(--border); border-radius:12px;
+  padding:13px 8px; color:var(--text); font-family:'DM Sans',sans-serif;
+  font-weight:600; font-size:13px; text-align:center; cursor:pointer;
+  line-height:1.3; transition:transform .18s, border-color .18s, box-shadow .18s;
+}
+.btn-opt:hover:not(:disabled) { transform:translateY(-3px); border-color:var(--gold); box-shadow:0 6px 20px #FFD70025; }
+.btn-opt:disabled { cursor:default; }
+.btn-opt.correct { background:var(--green-bg); border-color:var(--teal); color:var(--teal); animation:pop .4s ease; }
+.btn-opt.wrong   { background:var(--red-bg);   border-color:var(--red);  color:var(--red);  animation:shake .4s ease; }
+.btn-opt.eliminated { opacity:.2; pointer-events:none; }
+
+/* ── BONUS QUESTION ──────────────────────────────────────────────── */
+.bonus-banner {
+  background:linear-gradient(135deg,#1a0800,#2a1400);
+  border:1px solid var(--orange); border-radius:12px;
+  padding:8px 14px; margin-bottom:12px; text-align:center;
+  font-family:'Syne',sans-serif; font-weight:800; color:var(--orange); font-size:13px;
+  animation:pop .4s ease;
+}
+
+/* ── FEEDBACK ────────────────────────────────────────────────────── */
+.feedback {
+  margin-top:12px; padding:10px 16px; border-radius:12px;
+  font-family:'Syne',sans-serif; font-weight:700;
+  text-align:center; font-size:14px; animation:fadeUp .3s ease;
+}
+.feedback.good    { background:var(--green-bg); border:1px solid var(--teal);   color:var(--teal); }
+.feedback.bad     { background:var(--red-bg);   border:1px solid var(--red);    color:var(--red);  }
+.feedback.timeout { background:#1a1000;          border:1px solid var(--gold);   color:var(--gold); }
+
+/* ── FLOATING BONUS LABEL ────────────────────────────────────────── */
+.float-bonus {
+  position:fixed; font-family:'Syne',sans-serif; font-weight:800;
+  font-size:20px; color:var(--gold); pointer-events:none; z-index:999;
+  animation:bonusPop .9s ease forwards;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   ÉCRAN RÉSULTAT
+══════════════════════════════════════════════════════════════════════ */
+.result-medal  { font-size:60px; text-align:center; margin-bottom:6px; }
+.result-title  { font-family:'Syne',sans-serif; font-size:28px; font-weight:800;
+                 text-align:center; margin-bottom:5px; }
+.result-msg    { color:var(--gray); text-align:center; margin-bottom:16px; font-size:14px; }
+.result-coins  {
+  text-align:center; padding:18px; background:var(--bg);
+  border-radius:16px; border:1px solid var(--muted);
+  margin-bottom:16px; animation:glow 2s infinite;
+}
+.result-coins-val { font-family:'Syne',sans-serif; font-size:48px; font-weight:800; color:var(--gold); }
+.result-coins-sub { color:var(--gray); font-size:12px; margin-top:4px; }
+
+/* Nouveaux badges débloqués */
+.new-badges {
+  display:flex; flex-wrap:wrap; gap:8px; justify-content:center;
+  margin-bottom:16px; min-height:0;
+}
+.new-badge-item {
+  background:#1a1000; border:1px solid var(--gold);
+  border-radius:12px; padding:8px 14px; text-align:center;
+  animation:badgePop .5s ease both;
+}
+.new-badge-item .badge-icon { font-size:24px; }
+.new-badge-item .badge-name { font-size:11px; color:var(--gold); font-weight:700; display:block; margin-top:2px; }
+
+/* Barre XP résultat */
+.xp-result-row { margin-bottom:16px; }
+.xp-result-label { font-size:12px; color:var(--gray); margin-bottom:4px; }
+
+/* Historique */
+.history-list { max-height:220px; overflow-y:auto; display:flex; flex-direction:column; gap:5px; margin-bottom:16px; }
+.history-item {
+  display:flex; align-items:center; gap:9px;
+  background:var(--bg); border-radius:10px; padding:7px 12px;
+  animation:slideIn .3s ease both;
+}
+.history-item.ok { border-left:3px solid var(--teal); }
+.history-item.ko { border-left:3px solid var(--red);  }
+.history-item.to { border-left:3px solid var(--gold); }
+.history-flag { font-size:20px; }
+.history-name { flex:1; font-size:12px; }
+.history-name b    { color:var(--text); }
+.history-name span { color:var(--gray); }
+.history-pts      { font-family:'Syne',sans-serif; font-weight:700; font-size:13px; }
+.history-pts.ok   { color:var(--teal); }
+.history-pts.ko   { color:var(--red);  }
+.history-pts.to   { color:var(--gold); }
+
+/* Bouton partager */
+.btn-share {
+  width:100%; padding:12px 0; margin-bottom:8px;
+  background:var(--muted); border:1px solid var(--border); border-radius:14px;
+  color:var(--text); font-size:14px; font-family:'DM Sans',sans-serif;
+  font-weight:600; cursor:pointer; transition:all .2s;
+}
+.btn-share:hover { border-color:var(--teal); color:var(--teal); transform:translateY(-2px); }
+
+/* Carte SVG Afrique */
+.africa-map-wrap {
+  margin-bottom:16px; background:var(--bg); border:1px solid var(--muted);
+  border-radius:16px; padding:12px; overflow:hidden;
+}
+.africa-map-title { font-size:12px; color:var(--gray); text-align:center; margin-bottom:8px; font-weight:600; }
+#africa-map { width:100%; height:auto; display:block; }
+#africa-map .country-path { fill:var(--muted); stroke:var(--border); stroke-width:0.5; transition:fill .4s; }
+#africa-map .country-path.correct-country { fill:#0A2218; stroke:var(--teal); }
+#africa-map .country-path.wrong-country   { fill:#220A0A; stroke:var(--red); }
+
+/* ── PARTICULES ──────────────────────────────────────────────────── */
+.particle {
+  position:fixed; border-radius:50%;
+  pointer-events:none; z-index:999;
+  animation:floatUp 1.2s ease-out forwards;
+}
+
+/* ── STATS PAGE ──────────────────────────────────────────────────── */
+.stats-grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:16px; }
+.stat-card  {
+  background:var(--bg); border:1px solid var(--muted); border-radius:14px;
+  padding:14px; text-align:center;
+}
+.stat-val  { font-family:'Syne',sans-serif; font-size:28px; font-weight:800; color:var(--gold); }
+.stat-lbl  { color:var(--gray); font-size:11px; margin-top:2px; }
+.region-bars { margin-bottom:16px; }
+.region-bar-row { margin-bottom:8px; }
+.region-bar-label { font-size:11px; color:var(--gray); display:flex; justify-content:space-between; margin-bottom:3px; }
+.region-bar-track { height:6px; background:var(--muted); border-radius:99px; overflow:hidden; }
+.region-bar-fill  { height:100%; background:linear-gradient(90deg,var(--teal),var(--gold)); border-radius:99px; transition:width .6s ease; }
+
+/* ══════════════════════════════════════════════════════════════════════
+   MULTIJOUEUR LOCAL
+══════════════════════════════════════════════════════════════════════ */
+.player-inputs { display:flex; flex-direction:column; gap:8px; margin-bottom:12px; }
+.player-input-row { display:flex; align-items:center; gap:8px; }
+.player-color-dot { width:12px; height:12px; border-radius:50%; flex-shrink:0; }
+.player-name-input {
+  flex:1; background:var(--bg); border:1px solid var(--border); border-radius:10px;
+  padding:8px 12px; color:var(--text); font-family:'DM Sans',sans-serif; font-size:13px;
+}
+.player-name-input:focus { outline:none; border-color:var(--teal); }
+
+.active-player-bar {
+  display:flex; align-items:center; justify-content:space-between;
+  background:var(--muted); border-radius:12px; padding:8px 14px;
+  margin-bottom:10px; border:1px solid var(--border);
+}
+.active-player-name  { font-family:'Syne',sans-serif; font-weight:800; font-size:14px; }
+.active-player-score { font-family:'Syne',sans-serif; font-weight:800; color:var(--gold); font-size:14px; }
+
+.scoreboard-wrap {
+  background:var(--bg); border:1px solid var(--muted);
+  border-radius:16px; padding:16px; margin-bottom:16px;
+}
+.scoreboard-title { font-family:'Syne',sans-serif; font-weight:800; font-size:15px; text-align:center; margin-bottom:12px; }
+.scoreboard-row {
+  display:flex; align-items:center; gap:10px; padding:8px 12px;
+  border-radius:10px; margin-bottom:6px; border:1px solid var(--border);
+}
+.scoreboard-row.leader { background:var(--muted); border-color:var(--gold); }
+.scoreboard-rank  { font-family:'Syne',sans-serif; font-weight:800; font-size:16px; width:24px; text-align:center; }
+.scoreboard-pname { flex:1; font-weight:600; font-size:14px; }
+.scoreboard-pts   { font-family:'Syne',sans-serif; font-weight:800; color:var(--gold); }
+
+.player-transition { text-align:center; padding:24px 16px; }
+.player-transition-emoji { font-size:52px; margin-bottom:8px; }
+.player-transition-title { font-family:'Syne',sans-serif; font-weight:800; font-size:22px; margin-bottom:6px; }
+.player-transition-sub   { color:var(--gray); font-size:14px; margin-bottom:20px; }
+
+/* Toast notification */
+.toast {
+  position:fixed; bottom:70px; left:50%; transform:translateX(-50%);
+  background:var(--card); border:1px solid var(--border); border-radius:99px;
+  padding:8px 20px; font-size:13px; color:var(--text); z-index:200;
+  box-shadow:0 8px 24px var(--shadow);
+  animation:fadeUp .3s ease;
+  white-space:nowrap;
+}
+</style>
+</head>
+<body>
+
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+
+<!-- Toolbar flottante : son + thème -->
+<div class="toolbar">
+  <button class="toolbar-btn" id="btn-mute"  onclick="toggleMute()"  title="Son">🔊</button>
+  <button class="toolbar-btn" id="btn-theme" onclick="toggleTheme()" title="Thème">🌙</button>
+</div>
+
+<div id="app">
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     ÉCRAN 1 : ACCUEIL
+════════════════════════════════════════════════════════════════════ -->
+<div id="screen-intro" class="screen active">
+  <div class="card">
+    <div class="intro-icon">🌍</div>
+    <h1 class="intro-title">Afrika<span>Quiz</span></h1>
+    <p class="intro-sub">Teste ta connaissance des 54 pays africains !</p>
+
+    <!-- Record + niveau -->
+    <div class="best-score-row">
+      <div class="best-score-chip">🏆 Record : <b id="best-score-val">—</b></div>
+      <div class="best-score-chip">🎮 Parties : <b id="games-played-val">0</b></div>
+    </div>
+    <div class="level-row">
+      <div class="level-badge" id="level-badge">Nv 1</div>
+      <div class="xp-wrap">
+        <div class="xp-bar-track"><div class="xp-bar-fill" id="xp-bar" style="width:0%"></div></div>
+        <div class="xp-label" id="xp-label">0 / 100 XP</div>
+      </div>
+    </div>
+
+    <!-- Badges — menu déroulant compact -->
+    <div class="badges-summary" onclick="toggleBadgesDropdown()">
+      <div class="badges-summary-left">
+        <span id="badges-summary-icons" class="badges-summary-icons">🏅</span>
+        <span id="badges-summary-label">Mes badges</span>
+      </div>
+      <span class="badges-summary-arrow" id="badges-arrow">▼</span>
+    </div>
+    <div class="badges-dropdown" id="badges-dropdown"></div>
+
+    <!-- Choix du mode -->
+    <div class="section-label">Mode de jeu</div>
+    <div class="mode-row">
+      <button class="btn-mode sel-normal" id="btn-normal"  onclick="selectMode('normal')">
+        <span class="mode-emoji">🟢</span>Normal
+        <span class="mode-sub">Drapeau · 4 choix</span>
+      </button>
+      <button class="btn-mode" id="btn-hard"    onclick="selectMode('hard')">
+        <span class="mode-emoji">🔥</span>Difficile
+        <span class="mode-sub">Flouté · 2 choix</span>
+      </button>
+      <button class="btn-mode" id="btn-capital" onclick="selectMode('capital')">
+        <span class="mode-emoji">🏛️</span>Capitale
+        <span class="mode-sub">Ville → Pays</span>
+      </button>
+      <button class="btn-mode" id="btn-region"  onclick="selectMode('region')">
+        <span class="mode-emoji">📍</span>Région
+        <span class="mode-sub">Zone ciblée</span>
+      </button>
+      <button class="btn-mode" id="btn-multi"   onclick="showScreen('multi-setup')">
+        <span class="mode-emoji">👥</span>Multi
+        <span class="mode-sub">2-4 joueurs</span>
+      </button>
+    </div>
+
+    <!-- Sélecteur de région (visible seulement en mode région) -->
+    <div class="region-select-wrap" id="region-select-wrap">
+      <select class="region-select" id="region-select">
+        <option value="all">Toute l'Afrique</option>
+        <option value="Afrique du Nord">Afrique du Nord</option>
+        <option value="Afrique de l'Ouest">Afrique de l'Ouest</option>
+        <option value="Afrique Centrale">Afrique Centrale</option>
+        <option value="Afrique de l'Est">Afrique de l'Est</option>
+        <option value="Afrique Australe">Afrique Australe</option>
+      </select>
+    </div>
+
+    <!-- Règles -->
+    <div class="rules-box">
+      <div class="rule-item"><div class="rule-icon">✅</div><div class="rule-val" style="color:#4ECDC4">+3🪙</div><div class="rule-lbl">correct</div></div>
+      <div class="rule-item"><div class="rule-icon">⚡</div><div class="rule-val" style="color:#FFD700">+1🪙</div><div class="rule-lbl">rapide</div></div>
+      <div class="rule-item"><div class="rule-icon">❌</div><div class="rule-val" style="color:#FF6B6B">-1🪙</div><div class="rule-lbl">raté</div></div>
+      <div class="rule-item"><div class="rule-icon">🃏</div><div class="rule-val" style="color:#A78BFA">50/50</div><div class="rule-lbl">joker ×1</div></div>
+    </div>
+
+    <button class="btn-primary" onclick="startGame()">Commencer l'aventure 🚀</button>
+    <button class="btn-secondary" onclick="showScreen('stats')">📊 Mes statistiques</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     ÉCRAN 2 : JEU
+════════════════════════════════════════════════════════════════════ -->
+<div id="screen-game" class="screen">
+  <div class="top-bar">
+    <div class="q-counter"><span id="q-num">1</span>/10</div>
+    <div class="progress-wrap"><div class="progress-bar" id="progress-bar" style="width:0%"></div></div>
+    <div class="coins-display">
+      <span>🪙</span>
+      <span class="coin-val" id="coins-display">0</span>
+      <span class="streak-badge" id="streak-badge" style="display:none"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="text-align:center">
+      <span class="mode-badge" id="mode-badge"></span>
+    </div>
+
+    <!-- Bannière question bonus (×2) -->
+    <div class="bonus-banner" id="bonus-banner" style="display:none">⭐ QUESTION BONUS — gains doublés !</div>
+
+    <!-- Timer SVG : stroke-dasharray = 2π×26 ≈ 163.4 -->
+    <div class="timer-wrap">
+      <svg class="timer-svg" width="58" height="58" viewBox="0 0 60 60">
+        <circle class="timer-track" cx="30" cy="30" r="26"/>
+        <circle class="timer-arc" id="timer-arc" cx="30" cy="30" r="26"
+          stroke-dasharray="163.4" stroke-dashoffset="0" stroke="var(--teal)"/>
+      </svg>
+      <div class="timer-num" id="timer-num">15</div>
+    </div>
+
+    <!-- Drapeau ou capitale selon le mode -->
+    <div class="flag-big" id="flag-display"></div>
+    <p class="guess-label" id="region-label"></p>
+    <p class="guess-label" id="question-label">Quel est ce pays africain ?</p>
+
+    <!-- Joker 50/50 -->
+    <div class="joker-row">
+      <button class="btn-joker" id="btn-joker" onclick="useJoker()">🃏 Joker 50/50</button>
+    </div>
+
+    <!-- Indices -->
+    <div class="hints-row" id="hints-row"></div>
+
+    <!-- Options -->
+    <div class="options-grid" id="options-grid"></div>
+
+    <!-- Feedback + anecdote -->
+    <div class="feedback"    id="feedback"    style="display:none"></div>
+    <div class="anecdote-box" id="anecdote-box" style="display:none"></div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     ÉCRAN 3 : RÉSULTAT
+════════════════════════════════════════════════════════════════════ -->
+<div id="screen-result" class="screen">
+  <div class="card">
+    <div class="result-medal" id="result-medal"></div>
+    <h2 class="result-title">Fin de partie !</h2>
+    <p class="result-msg"    id="result-msg"></p>
+
+    <div class="result-coins">
+      <div class="result-coins-val" id="result-coins-val"></div>
+      <div class="result-coins-sub" id="result-coins-sub"></div>
+    </div>
+
+    <!-- XP gagnée -->
+    <div class="xp-result-row">
+      <div class="xp-result-label" id="xp-result-label"></div>
+      <div class="xp-bar-track"><div class="xp-bar-fill" id="xp-result-bar" style="width:0%"></div></div>
+    </div>
+
+    <!-- Nouveaux badges -->
+    <div class="new-badges" id="new-badges"></div>
+
+    <!-- Carte Afrique -->
+    <div class="africa-map-wrap">
+      <div class="africa-map-title">Résultats sur la carte &nbsp;
+        <span style="color:var(--teal);font-size:10px">■ correct</span> &nbsp;
+        <span style="color:var(--red);font-size:10px">■ raté</span>
+      </div>
+      <svg id="africa-map" viewBox="0 0 500 520" xmlns="http://www.w3.org/2000/svg">
+        <!-- Chemins SVG simplifiés des pays africains par sous-région -->
+        <!-- Afrique du Nord -->
+        <path class="country-path" data-name="Maroc"      d="M120 60 L160 55 L175 80 L170 110 L140 120 L115 105 L110 80Z"/>
+        <path class="country-path" data-name="Algérie"    d="M160 55 L240 50 L260 70 L255 110 L220 125 L175 115 L170 110 L175 80Z"/>
+        <path class="country-path" data-name="Tunisie"    d="M240 50 L265 48 L270 75 L255 110 L240 100 L260 70Z"/>
+        <path class="country-path" data-name="Libye"      d="M265 48 L340 46 L355 100 L340 130 L290 135 L255 110 L270 75Z"/>
+        <path class="country-path" data-name="Égypte"     d="M340 46 L400 44 L410 80 L395 130 L355 130 L340 100Z"/>
+        <path class="country-path" data-name="Mauritanie" d="M80 110 L160 105 L165 140 L155 175 L100 175 L75 150Z"/>
+        <!-- Afrique de l'Ouest -->
+        <path class="country-path" data-name="Mali"       d="M120 110 L215 105 L225 130 L220 175 L160 185 L115 170 L105 145Z"/>
+        <path class="country-path" data-name="Niger"      d="M215 105 L290 100 L305 135 L290 170 L225 175 L220 140Z"/>
+        <path class="country-path" data-name="Sénégal"    d="M70 160 L110 155 L115 175 L100 190 L65 185Z"/>
+        <path class="country-path" data-name="Gambie"     d="M72 170 L100 168 L100 175 L72 177Z"/>
+        <path class="country-path" data-name="Guinée-Bissau" d="M70 178 L100 175 L105 188 L80 195Z"/>
+        <path class="country-path" data-name="Guinée"     d="M75 195 L120 185 L130 200 L120 215 L85 215Z"/>
+        <path class="country-path" data-name="Sierra Leone" d="M78 215 L115 212 L118 230 L90 235Z"/>
+        <path class="country-path" data-name="Liberia"    d="M95 230 L130 220 L135 245 L100 250Z"/>
+        <path class="country-path" data-name="Côte d'Ivoire" d="M120 195 L165 188 L170 220 L155 240 L125 235 L115 215Z"/>
+        <path class="country-path" data-name="Burkina Faso" d="M145 165 L210 160 L215 185 L175 195 L140 190Z"/>
+        <path class="country-path" data-name="Ghana"      d="M160 190 L195 185 L200 225 L178 240 L155 235 L150 210Z"/>
+        <path class="country-path" data-name="Togo"       d="M195 185 L210 183 L212 225 L197 230 L196 200Z"/>
+        <path class="country-path" data-name="Bénin"      d="M208 180 L225 178 L228 215 L210 225 L210 195Z"/>
+        <path class="country-path" data-name="Nigeria"    d="M220 168 L285 165 L295 200 L280 235 L225 240 L215 215 L222 185Z"/>
+        <path class="country-path" data-name="Cap-Vert"   d="M30 145 L38 142 L40 150 L32 153Z"/>
+        <!-- Afrique Centrale -->
+        <path class="country-path" data-name="Tchad"      d="M285 100 L355 98 L360 145 L335 175 L290 175 L285 145Z"/>
+        <path class="country-path" data-name="Cameroun"   d="M248 200 L290 195 L300 230 L278 260 L245 255 L240 225Z"/>
+        <path class="country-path" data-name="RCA"        d="M285 168 L355 165 L365 200 L340 215 L295 212 L280 195Z"/>
+        <path class="country-path" data-name="Guinée éq." d="M225 255 L245 252 L248 268 L228 270Z"/>
+        <path class="country-path" data-name="Gabon"      d="M228 258 L268 255 L272 290 L245 300 L225 285Z"/>
+        <path class="country-path" data-name="Congo"      d="M265 245 L305 240 L315 280 L280 295 L258 285 L260 265Z"/>
+        <path class="country-path" data-name="RD Congo"   d="M295 220 L390 215 L400 290 L375 345 L315 355 L280 320 L275 280 L305 270Z"/>
+        <path class="country-path" data-name="São Tomé"   d="M215 270 L222 268 L223 276 L216 277Z"/>
+        <path class="country-path" data-name="Angola"     d="M260 300 L355 295 L365 370 L305 385 L255 370 L248 335Z"/>
+        <!-- Afrique de l'Est -->
+        <path class="country-path" data-name="Soudan"     d="M355 98 L420 96 L428 145 L415 195 L375 205 L355 165 L358 130Z"/>
+        <path class="country-path" data-name="Érythrée"   d="M415 130 L445 120 L450 155 L420 160Z"/>
+        <path class="country-path" data-name="Éthiopie"   d="M370 200 L445 190 L455 240 L430 270 L385 265 L360 240 L358 215Z"/>
+        <path class="country-path" data-name="Djibouti"   d="M445 195 L460 192 L462 210 L447 212Z"/>
+        <path class="country-path" data-name="Somalie"    d="M440 185 L480 175 L490 280 L435 295 L415 265 L430 235Z"/>
+        <path class="country-path" data-name="Ouganda"    d="M375 250 L410 245 L415 275 L385 282 L368 268Z"/>
+        <path class="country-path" data-name="Burundi"    d="M375 278 L395 275 L397 292 L376 294Z"/>
+        <path class="country-path" data-name="Rwanda"     d="M390 268 L410 265 L412 278 L392 280Z"/>
+        <path class="country-path" data-name="Kenya"      d="M408 240 L455 235 L460 290 L420 310 L395 295 L392 268 L412 255Z"/>
+        <path class="country-path" data-name="Tanzanie"   d="M380 295 L440 288 L450 340 L405 360 L370 345 L360 315Z"/>
+        <path class="country-path" data-name="Mozambique" d="M390 355 L435 345 L440 415 L405 440 L375 420 L368 380Z"/>
+        <path class="country-path" data-name="Madagascar" d="M450 355 L470 348 L478 410 L455 430 L442 400Z"/>
+        <path class="country-path" data-name="Maurice"    d="M478 415 L486 413 L487 422 L479 423Z"/>
+        <path class="country-path" data-name="Comores"    d="M440 348 L448 345 L449 354 L441 355Z"/>
+        <path class="country-path" data-name="Seychelles" d="M478 285 L486 283 L487 291 L479 292Z"/>
+        <path class="country-path" data-name="Soudan du Sud" d="M355 165 L415 158 L420 200 L385 210 L355 205 L348 185Z"/>
+        <!-- Afrique Australe -->
+        <path class="country-path" data-name="Zambie"     d="M315 345 L380 338 L385 390 L350 405 L308 395Z"/>
+        <path class="country-path" data-name="Zimbabwe"   d="M350 395 L390 388 L395 425 L360 438 L338 420Z"/>
+        <path class="country-path" data-name="Botswana"   d="M305 390 L350 385 L355 430 L320 445 L295 425Z"/>
+        <path class="country-path" data-name="Namibie"    d="M258 365 L310 358 L318 420 L295 445 L255 430 L248 400Z"/>
+        <path class="country-path" data-name="Afrique du Sud" d="M270 430 L390 420 L400 480 L330 500 L265 488Z"/>
+        <path class="country-path" data-name="Lesotho"    d="M340 450 L360 448 L362 462 L342 463Z"/>
+        <path class="country-path" data-name="Eswatini"   d="M375 430 L388 428 L390 440 L376 441Z"/>
+        <path class="country-path" data-name="Malawi"     d="M393 355 L408 350 L412 395 L395 398Z"/>
+      </svg>
+    </div>
+
+    <!-- Historique -->
+    <div class="history-list" id="history-list"></div>
+
+    <button class="btn-share"   onclick="shareScore()">📤 Partager mon score</button>
+    <button class="btn-primary" onclick="startGame()">🔄 Rejouer</button>
+    <button class="btn-secondary" onclick="showScreen('intro')">Accueil</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     ÉCRAN 4 : STATISTIQUES
+════════════════════════════════════════════════════════════════════ -->
+<div id="screen-stats" class="screen">
+  <div class="card">
+    <h2 class="result-title" style="margin-bottom:16px">📊 Mes stats</h2>
+
+    <div class="stats-grid">
+      <div class="stat-card"><div class="stat-val" id="stat-games">0</div><div class="stat-lbl">Parties jouées</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-best">—</div><div class="stat-lbl">Meilleur score</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-correct">0%</div><div class="stat-lbl">Taux de réussite</div></div>
+      <div class="stat-card"><div class="stat-val" id="stat-streak">0</div><div class="stat-lbl">Meilleure série</div></div>
+    </div>
+
+    <div class="section-label">Réussite par sous-région</div>
+    <div class="region-bars" id="region-bars"></div>
+
+    <div class="section-label">Pays les plus ratés</div>
+    <div id="worst-countries" style="margin-bottom:16px; font-size:13px; color:var(--gray); line-height:1.8;"></div>
+
+    <div class="section-label">Badges</div>
+    <div class="badges-row" id="badges-row-stats" style="margin-bottom:20px;"></div>
+
+    <button class="btn-primary"   onclick="showScreen('intro')">← Retour</button>
+    <button class="btn-secondary" onclick="confirmReset()">🗑 Réinitialiser les stats</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     ÉCRAN 5 : SETUP MULTIJOUEUR
+════════════════════════════════════════════════════════════════════ -->
+<div id="screen-multi-setup" class="screen">
+  <div class="card">
+    <div class="intro-icon">👥</div>
+    <h2 class="result-title" style="margin-bottom:6px">Mode Multijoueur</h2>
+    <p class="intro-sub">Chaque joueur répond à tour de rôle sur le même appareil.</p>
+
+    <div class="section-label">Nombre de joueurs</div>
+    <div class="mode-row" style="margin-bottom:16px">
+      <button class="btn-mode sel-normal" id="mp-btn-2" onclick="setPlayerCount(2)">
+        <span class="mode-emoji">2️⃣</span>2 joueurs
+      </button>
+      <button class="btn-mode" id="mp-btn-3" onclick="setPlayerCount(3)">
+        <span class="mode-emoji">3️⃣</span>3 joueurs
+      </button>
+      <button class="btn-mode" id="mp-btn-4" onclick="setPlayerCount(4)">
+        <span class="mode-emoji">4️⃣</span>4 joueurs
+      </button>
+    </div>
+
+    <div class="section-label">Pseudos des joueurs</div>
+    <div class="player-inputs" id="player-inputs"></div>
+
+    <div class="section-label">Mode de question</div>
+    <div class="mode-row" style="margin-bottom:20px">
+      <button class="btn-mode sel-normal" id="mp-mode-normal" onclick="setMpMode('normal')">
+        <span class="mode-emoji">🟢</span>Normal
+      </button>
+      <button class="btn-mode" id="mp-mode-hard" onclick="setMpMode('hard')">
+        <span class="mode-emoji">🔥</span>Difficile
+      </button>
+      <button class="btn-mode" id="mp-mode-capital" onclick="setMpMode('capital')">
+        <span class="mode-emoji">🏛️</span>Capitale
+      </button>
+    </div>
+
+    <button class="btn-primary"   onclick="startMulti()">Lancer la partie 🎮</button>
+    <button class="btn-secondary" onclick="showScreen('intro')">← Retour</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     ÉCRAN 6 : TRANSITION ENTRE JOUEURS
+════════════════════════════════════════════════════════════════════ -->
+<div id="screen-player-transition" class="screen">
+  <div class="card">
+    <div class="player-transition">
+      <div class="player-transition-emoji" id="pt-emoji">🎮</div>
+      <div class="player-transition-title" id="pt-title">À toi de jouer !</div>
+      <div class="player-transition-sub"   id="pt-sub">Passe l'appareil</div>
+      <button class="btn-primary" onclick="startPlayerTurn()" style="max-width:260px;margin:0 auto">
+        Je suis prêt ! ▶
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════════════════
+     ÉCRAN 7 : RÉSULTAT MULTIJOUEUR
+════════════════════════════════════════════════════════════════════ -->
+<div id="screen-multi-result" class="screen">
+  <div class="card">
+    <div class="result-medal" id="mr-medal">🏆</div>
+    <h2 class="result-title">Résultats finaux !</h2>
+    <p class="result-msg" id="mr-winner"></p>
+    <div class="scoreboard-wrap">
+      <div class="scoreboard-title">🏅 Classement</div>
+      <div id="mr-scoreboard"></div>
+    </div>
+    <button class="btn-primary"   onclick="showScreen('multi-setup')">🔄 Rejouer</button>
+    <button class="btn-secondary" onclick="showScreen('intro')">Accueil</button>
+  </div>
+</div>
+
+</div><!-- fin #app -->
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════
+   BASE DE DONNÉES — 54 pays africains
+══════════════════════════════════════════════════════════════════════ */
+const COUNTRIES = [
+  /* ── AFRIQUE DU NORD ── */
+  { name:"Algérie",       initials:"DZ", flag:"🇩🇿", capital:"Alger",           hint:"Plus grand pays d'Afrique en superficie",           region:"Afrique du Nord",   anecdote:"L'Algérie est le plus grand pays d'Afrique et le 10e du monde, avec 90% de son territoire dans le Sahara." },
+  { name:"Égypte",        initials:"EG", flag:"🇪🇬", capital:"Le Caire",        hint:"Pays des pyramides et du Nil",                       region:"Afrique du Nord",   anecdote:"Le Caire est la plus grande ville d'Afrique. L'Égypte possède plus de pyramides que n'importe quel autre pays." },
+  { name:"Libye",         initials:"LY", flag:"🇱🇾", capital:"Tripoli",         hint:"Vaste désert saharien, riche en pétrole",            region:"Afrique du Nord",   anecdote:"La Libye possède les plus grandes réserves prouvées de pétrole d'Afrique." },
+  { name:"Maroc",         initials:"MA", flag:"🇲🇦", capital:"Rabat",           hint:"Connu pour ses souks et ses médinas",                region:"Afrique du Nord",   anecdote:"Le Maroc est le seul pays africain à avoir des côtes sur l'Atlantique et la Méditerranée." },
+  { name:"Mauritanie",    initials:"MR", flag:"🇲🇷", capital:"Nouakchott",      hint:"Pont entre le Maghreb et l'Afrique de l'Ouest",      region:"Afrique du Nord",   anecdote:"Nouakchott a été construite ex-nihilo en 1958 — c'est l'une des capitales les plus récentes au monde." },
+  { name:"Tunisie",       initials:"TN", flag:"🇹🇳", capital:"Tunis",           hint:"Carthage et les ruines romaines",                    region:"Afrique du Nord",   anecdote:"La Tunisie est le pays africain avec le plus grand nombre de sites classés au patrimoine mondial de l'UNESCO." },
+
+  /* ── AFRIQUE DE L'OUEST ── */
+  { name:"Bénin",         initials:"BJ", flag:"🇧🇯", capital:"Porto-Novo",      hint:"Berceau du culte vaudou",                            region:"Afrique de l'Ouest", anecdote:"Le Bénin est le berceau du culte vaudou, aujourd'hui religion officielle pratiquée par 40% de la population." },
+  { name:"Burkina Faso",  initials:"BF", flag:"🇧🇫", capital:"Ouagadougou",     hint:"Signifie 'pays des hommes intègres'",                region:"Afrique de l'Ouest", anecdote:"Ouagadougou est l'une des capitales africaines les plus dynamiques sur le plan culturel, accueillant le FESPACO." },
+  { name:"Cap-Vert",      initials:"CV", flag:"🇨🇻", capital:"Praia",           hint:"Archipel atlantique au large du Sénégal",            region:"Afrique de l'Ouest", anecdote:"Le Cap-Vert est un archipel de 10 îles volcaniques. La musique Morna de Cesária Évora l'a rendu célèbre mondialement." },
+  { name:"Côte d'Ivoire", initials:"CI", flag:"🇨🇮", capital:"Yamoussoukro",    hint:"1er producteur mondial de cacao",                    region:"Afrique de l'Ouest", anecdote:"La Côte d'Ivoire fournit environ 40% du cacao mondial. Abidjan est la 3e ville francophone du monde." },
+  { name:"Gambie",        initials:"GM", flag:"🇬🇲", capital:"Banjul",          hint:"Plus petit pays continental d'Afrique",              region:"Afrique de l'Ouest", anecdote:"La Gambie est un pays enclavé dans le Sénégal, dessiné autour du fleuve Gambie par les Britanniques." },
+  { name:"Ghana",         initials:"GH", flag:"🇬🇭", capital:"Accra",           hint:"Premier pays sub-saharien indépendant",              region:"Afrique de l'Ouest", anecdote:"Le Ghana est devenu le 1er pays d'Afrique sub-saharienne à accéder à l'indépendance en 1957, sous Kwame Nkrumah." },
+  { name:"Guinée",        initials:"GN", flag:"🇬🇳", capital:"Conakry",         hint:"Château d'eau de l'Afrique de l'Ouest",             region:"Afrique de l'Ouest", anecdote:"La Guinée possède les plus grandes réserves mondiales de bauxite (aluminium) et de nombreux fleuves d'Afrique de l'Ouest y prennent source." },
+  { name:"Guinée-Bissau", initials:"GW", flag:"🇬🇼", capital:"Bissau",          hint:"Petit état côtier lusophone",                        region:"Afrique de l'Ouest", anecdote:"La Guinée-Bissau est l'un des rares pays africains lusophones. Son archipel des Bijagós est une réserve mondiale de la biosphère." },
+  { name:"Liberia",       initials:"LR", flag:"🇱🇷", capital:"Monrovia",        hint:"Fondé par des esclaves américains libérés",          region:"Afrique de l'Ouest", anecdote:"Le Liberia a été fondé en 1847 par des esclaves affranchis. Sa constitution est inspirée de celle des États-Unis." },
+  { name:"Mali",          initials:"ML", flag:"🇲🇱", capital:"Bamako",          hint:"Tombouctou, la cité mystérieuse",                   region:"Afrique de l'Ouest", anecdote:"Tombouctou fut un grand centre de savoir islamique au 14e siècle. Ses bibliothèques abritent des centaines de milliers de manuscrits." },
+  { name:"Niger",         initials:"NE", flag:"🇳🇪", capital:"Niamey",          hint:"Traversé par le fleuve Niger",                       region:"Afrique de l'Ouest", anecdote:"Le Niger est l'un des pays les moins développés du monde mais possède d'importants gisements d'uranium exploités depuis les années 1970." },
+  { name:"Nigeria",       initials:"NG", flag:"🇳🇬", capital:"Abuja",           hint:"Le pays le plus peuplé d'Afrique",                  region:"Afrique de l'Ouest", anecdote:"Avec plus de 220 millions d'habitants, le Nigeria est la 7e nation la plus peuplée du monde et la 1re économie africaine." },
+  { name:"Sénégal",       initials:"SN", flag:"🇸🇳", capital:"Dakar",           hint:"Connu pour la Téranga (hospitalité)",               region:"Afrique de l'Ouest", anecdote:"Le Sénégal est l'une des démocraties les plus stables d'Afrique. La Téranga (hospitalité) est une valeur centrale de la culture wolof." },
+  { name:"Sierra Leone",  initials:"SL", flag:"🇸🇱", capital:"Freetown",        hint:"Signifie 'montagne du lion'",                       region:"Afrique de l'Ouest", anecdote:"La Sierra Leone possède l'un des plus grands ports naturels du monde à Freetown, ancien refuge d'esclaves libérés." },
+  { name:"Togo",          initials:"TG", flag:"🇹🇬", capital:"Lomé",            hint:"L'un des pays les plus étroits du monde",           region:"Afrique de l'Ouest", anecdote:"Le Togo mesure seulement 56 km dans sa partie la plus étroite. Lomé est la seule capitale africaine bordant directement l'océan Atlantique." },
+
+  /* ── AFRIQUE CENTRALE ── */
+  { name:"Angola",        initials:"AO", flag:"🇦🇴", capital:"Luanda",          hint:"Riche en pétrole et en diamants",                    region:"Afrique Centrale",  anecdote:"L'Angola est l'un des plus grands producteurs de pétrole d'Afrique et possède des gisements de diamants parmi les plus importants au monde." },
+  { name:"Cameroun",      initials:"CM", flag:"🇨🇲", capital:"Yaoundé",         hint:"Surnommé l'Afrique en miniature",                    region:"Afrique Centrale",  anecdote:"Le Cameroun est souvent surnommé 'l'Afrique en miniature' pour la diversité de ses paysages : côtes, savanes, forêts tropicales et montagnes." },
+  { name:"Congo",         initials:"CG", flag:"🇨🇬", capital:"Brazzaville",     hint:"Sa capitale fait face à Kinshasa sur le fleuve",     region:"Afrique Centrale",  anecdote:"Brazzaville et Kinshasa sont les deux capitales mondiales les plus proches l'une de l'autre, séparées de seulement 4 km par le fleuve Congo." },
+  { name:"Gabon",         initials:"GA", flag:"🇬🇦", capital:"Libreville",      hint:"80% du territoire couvert de forêts équatoriales",   region:"Afrique Centrale",  anecdote:"Le Gabon est l'un des pays les plus boisés du monde, avec 88% de son territoire recouvert de forêts tropicales." },
+  { name:"Guinée éq.",    initials:"GQ", flag:"🇬🇶", capital:"Malabo",          hint:"Seul pays hispanophone d'Afrique",                   region:"Afrique Centrale",  anecdote:"La Guinée équatoriale est le seul pays africain dont l'espagnol est langue officielle. La découverte du pétrole en 1995 a transformé son économie." },
+  { name:"RD Congo",      initials:"CD", flag:"🇨🇩", capital:"Kinshasa",        hint:"2ème plus grand pays d'Afrique",                     region:"Afrique Centrale",  anecdote:"La RD Congo abrite la 2e plus grande forêt tropicale du monde après l'Amazonie. Le fleuve Congo est le plus profond du monde (220 m)." },
+  { name:"RCA",           initials:"CF", flag:"🇨🇫", capital:"Bangui",          hint:"République Centrafricaine, enclavée",                region:"Afrique Centrale",  anecdote:"La RCA est l'un des pays les plus enclavés d'Afrique mais possède d'immenses ressources naturelles : diamants, or, bois." },
+  { name:"São Tomé",      initials:"ST", flag:"🇸🇹", capital:"São Tomé",        hint:"Petit État insulaire du golfe de Guinée",            region:"Afrique Centrale",  anecdote:"São Tomé-et-Príncipe est le 2e plus petit pays d'Afrique. Les îles ont été découvertes inhabitées par les Portugais en 1470." },
+  { name:"Tchad",         initials:"TD", flag:"🇹🇩", capital:"N'Djamena",       hint:"Abrite le lac Tchad en voie d'assèchement",          region:"Afrique Centrale",  anecdote:"Le lac Tchad a perdu 90% de sa surface depuis les années 1960 à cause du changement climatique et de l'irrigation." },
+
+  /* ── AFRIQUE DE L'EST ── */
+  { name:"Burundi",       initials:"BI", flag:"🇧🇮", capital:"Gitega",          hint:"Le pays des mille et une collines",                  region:"Afrique de l'Est",  anecdote:"Gitega est devenue capitale en 2019, remplaçant Bujumbura. Le Burundi est l'un des pays les plus densément peuplés d'Afrique." },
+  { name:"Comores",       initials:"KM", flag:"🇰🇲", capital:"Moroni",          hint:"Archipel volcanique entre Madagascar et le Mozambique", region:"Afrique de l'Est", anecdote:"Les Comores sont l'un des plus petits états du monde. Le mont Karthala est l'un des volcans les plus actifs de la planète." },
+  { name:"Djibouti",      initials:"DJ", flag:"🇩🇯", capital:"Djibouti",        hint:"Stratégique détroit de Bab-el-Mandeb",               region:"Afrique de l'Est",  anecdote:"Djibouti contrôle le détroit de Bab-el-Mandeb, l'un des passages maritimes les plus stratégiques du monde, reliant la mer Rouge à l'océan Indien." },
+  { name:"Érythrée",      initials:"ER", flag:"🇪🇷", capital:"Asmara",          hint:"Indépendante de l'Éthiopie depuis 1993",             region:"Afrique de l'Est",  anecdote:"Asmara est classée au patrimoine mondial de l'UNESCO pour son architecture Art déco unique, héritage de l'époque coloniale italienne." },
+  { name:"Éthiopie",      initials:"ET", flag:"🇪🇹", capital:"Addis-Abeba",     hint:"Berceau de l'humanité",                              region:"Afrique de l'Est",  anecdote:"Lucy, l'hominidé de 3,2 millions d'années découverte en Éthiopie, est l'un des plus anciens fossiles humains connus." },
+  { name:"Kenya",         initials:"KE", flag:"🇰🇪", capital:"Nairobi",         hint:"Célèbre pour le Maasai Mara",                        region:"Afrique de l'Est",  anecdote:"Le Kenya est connu pour ses coureurs de fond de renommée mondiale. La Grande Migration du Maasai Mara est le plus grand spectacle animalier de la planète." },
+  { name:"Madagascar",    initials:"MG", flag:"🇲🇬", capital:"Antananarivo",    hint:"Grande île aux lémuriens uniques",                   region:"Afrique de l'Est",  anecdote:"90% des espèces animales et végétales de Madagascar sont endémiques. Les lémuriens, représentant 20% des primates mondiaux, n'existent nulle part ailleurs." },
+  { name:"Maurice",       initials:"MU", flag:"🇲🇺", capital:"Port-Louis",      hint:"Île paradisiaque de l'océan Indien",                 region:"Afrique de l'Est",  anecdote:"L'île Maurice est connue pour avoir accueilli le dodo, oiseau disparu au 17e siècle. C'est aujourd'hui l'un des pays les plus prospères d'Afrique." },
+  { name:"Mozambique",    initials:"MZ", flag:"🇲🇿", capital:"Maputo",          hint:"Long littoral sur l'océan Indien",                   region:"Afrique de l'Est",  anecdote:"Le Mozambique possède l'une des plus longues côtes d'Afrique (2 500 km). Ses fonds marins abritent une biodiversité exceptionnelle." },
+  { name:"Ouganda",       initials:"UG", flag:"🇺🇬", capital:"Kampala",         hint:"Perle de l'Afrique, source du Nil Blanc",            region:"Afrique de l'Est",  anecdote:"Le Nil Blanc prend sa source en Ouganda, au lac Victoria. L'Ouganda abrite la moitié des gorilles de montagne restants dans le monde." },
+  { name:"Rwanda",        initials:"RW", flag:"🇷🇼", capital:"Kigali",          hint:"Le pays des mille collines",                         region:"Afrique de l'Est",  anecdote:"En 30 ans, le Rwanda s'est transformé en modèle de réconciliation et de développement. Kigali est l'une des villes les plus propres d'Afrique." },
+  { name:"Seychelles",    initials:"SC", flag:"🇸🇨", capital:"Victoria",        hint:"Archipel le plus au nord de l'océan Indien",         region:"Afrique de l'Est",  anecdote:"Les Seychelles possèdent le plus petit capital mondial, Victoria. L'archipel abrite des espèces uniques comme la tortue géante Aldabra." },
+  { name:"Somalie",       initials:"SO", flag:"🇸🇴", capital:"Mogadiscio",      hint:"La plus longue côte du continent africain",          region:"Afrique de l'Est",  anecdote:"La Somalie possède la plus longue côte d'Afrique (3 025 km) et était surnommée 'la Corne de l'Afrique'." },
+  { name:"Soudan",        initials:"SD", flag:"🇸🇩", capital:"Khartoum",        hint:"Les méroïtiques pyramides de Nubie",                  region:"Afrique de l'Est",  anecdote:"Le Soudan possède plus de pyramides que l'Égypte ! Les pyramides méroïtiques de Nubie sont un trésor méconnu de l'Antiquité." },
+  { name:"Soudan du Sud", initials:"SS", flag:"🇸🇸", capital:"Djouba",          hint:"Pays le plus jeune du monde (indépendant en 2011)",  region:"Afrique de l'Est",  anecdote:"Devenu indépendant le 9 juillet 2011, le Soudan du Sud est le pays le plus jeune du monde, né d'un référendum soutenu à 98,83%." },
+  { name:"Tanzanie",      initials:"TZ", flag:"🇹🇿", capital:"Dodoma",          hint:"Abrite le Kilimandjaro",                             region:"Afrique de l'Est",  anecdote:"Le Kilimandjaro, à 5 895 m, est le plus haut sommet d'Afrique. Le Serengeti accueille la Grande Migration de 2 millions de gnous." },
+
+  /* ── AFRIQUE AUSTRALE ── */
+  { name:"Afrique du Sud",initials:"ZA", flag:"🇿🇦", capital:"Pretoria",        hint:"La nation arc-en-ciel",                              region:"Afrique Australe",  anecdote:"L'Afrique du Sud a 11 langues officielles. Mandela y fut emprisonné 27 ans avant de devenir président et symbole mondial de la réconciliation." },
+  { name:"Botswana",      initials:"BW", flag:"🇧🇼", capital:"Gaborone",        hint:"Delta de l'Okavango, paradis animalier",             region:"Afrique Australe",  anecdote:"Le delta de l'Okavango est l'un des plus grands deltas intérieurs du monde. Le Botswana a transformé ses diamants en développement humain exemplaire." },
+  { name:"Eswatini",      initials:"SZ", flag:"🇸🇿", capital:"Mbabane",         hint:"Anciennement Swaziland",                             region:"Afrique Australe",  anecdote:"L'Eswatini est l'une des dernières monarchies absolues du monde. Le roi Mswati III a rebaptisé le pays en 2018." },
+  { name:"Lesotho",       initials:"LS", flag:"🇱🇸", capital:"Maseru",          hint:"Enclave entièrement entourée par l'Afrique du Sud",  region:"Afrique Australe",  anecdote:"Le Lesotho est l'un des seuls trois enclaves-pays au monde. Tout son territoire est à plus de 1 000 m d'altitude." },
+  { name:"Malawi",        initials:"MW", flag:"🇲🇼", capital:"Lilongwe",        hint:"Le cœur chaud de l'Afrique",                         region:"Afrique Australe",  anecdote:"Le lac Malawi abrite plus d'espèces de poissons que tout autre lac au monde. On y trouve les célèbres cichlidés colorés." },
+  { name:"Namibie",       initials:"NA", flag:"🇳🇦", capital:"Windhoek",        hint:"Désert du Namib, plus vieux désert du monde",        region:"Afrique Australe",  anecdote:"Le désert du Namib, âgé de 55 millions d'années, est le plus ancien du monde. Sossusvlei abrite les plus hautes dunes du monde (300 m)." },
+  { name:"Zambie",        initials:"ZM", flag:"🇿🇲", capital:"Lusaka",          hint:"Traversée par le fleuve Zambèze",                    region:"Afrique Australe",  anecdote:"Les chutes Victoria, partagées avec le Zimbabwe, sont les plus grandes chutes d'eau du monde en volume. Les Africains les nomment 'la fumée qui tonne'." },
+  { name:"Zimbabwe",      initials:"ZW", flag:"🇿🇼", capital:"Harare",          hint:"Les majestueuses chutes Victoria",                   region:"Afrique Australe",  anecdote:"Le Zimbabwe a connu l'une des plus fortes inflations de l'histoire : en 2008, un billet de 100 000 milliards de dollars zimbabwéens circulait." },
+];
+
+/* ══════════════════════════════════════════════════════════════════════
+   BADGES — 1 badge par niveau (12 niveaux = 12 badges)
+══════════════════════════════════════════════════════════════════════ */
+const ALL_BADGES = [
+  { id:'first_game',     icon:'🎮', name:'Première partie',    desc:'Jouer 1 partie',              check: s => s.gamesPlayed >= 1 },
+  { id:'streak5',        icon:'🔥', name:'En feu !',            desc:'Série de 5 bonnes réponses',  check: s => s.bestStreak >= 5 },
+  { id:'north_master',   icon:'🌅', name:'Maître du Maghreb',   desc:'100% Afrique du Nord',        check: s => (s.regionStats['Afrique du Nord']||{rate:0}).rate >= 100 },
+  { id:'west_master',    icon:'🌊', name:"Expert de l'Ouest",   desc:"100% Afrique de l'Ouest",    check: s => (s.regionStats["Afrique de l'Ouest"]||{rate:0}).rate >= 100 },
+  { id:'central_master', icon:'🌿', name:"Cœur de l'Afrique",  desc:'100% Afrique Centrale',       check: s => (s.regionStats['Afrique Centrale']||{rate:0}).rate >= 100 },
+  { id:'east_master',    icon:'🦁', name:"Lion de l'Est",       desc:"100% Afrique de l'Est",      check: s => (s.regionStats["Afrique de l'Est"]||{rate:0}).rate >= 100 },
+  { id:'south_master',   icon:'🦅', name:'Aigle Austral',       desc:'100% Afrique Australe',       check: s => (s.regionStats['Afrique Australe']||{rate:0}).rate >= 100 },
+  { id:'speed_demon',    icon:'⚡', name:'Speed Demon',         desc:'5 bonus vitesse en 1 partie', check: s => s.maxSpeedInGame >= 5 },
+  { id:'perfect',        icon:'💎', name:'Sans-faute',          desc:'10/10 sans erreur',           check: s => s.perfectGames >= 1 },
+  { id:'streak10',       icon:'💥', name:'Inarrêtable',         desc:'Série de 10 bonnes réponses', check: s => s.bestStreak >= 10 },
+  { id:'ten_games',      icon:'🔟', name:'Régulier',            desc:'Jouer 10 parties',            check: s => s.gamesPlayed >= 10 },
+  { id:'collector',      icon:'🌍', name:'Grand Explorateur',   desc:'Score ≥ 28 en une partie',    check: s => s.bestScore >= 28 },
+];
+
+/** Ouvre/ferme le menu déroulant des badges sur l'accueil. */
+function toggleBadgesDropdown() {
+  const dd    = document.getElementById('badges-dropdown');
+  const arrow = document.getElementById('badges-arrow');
+  const open  = dd.classList.toggle('open');
+  arrow.classList.toggle('open', open);
+}
+
+/** Remplit le menu déroulant des badges (accueil). */
+function renderBadgesDropdown(stats) {
+  const dd       = document.getElementById('badges-dropdown');
+  const unlocked = new Set(stats.unlockedBadges);
+  const { level } = calcLevel(stats.xp);
+
+  dd.innerHTML = ALL_BADGES.map((b, i) => {
+    const lvl        = i + 1;
+    const isUnlocked = unlocked.has(b.id);
+    const isCurrent  = lvl === level;
+    return `
+      <div class="badge-row-item ${isUnlocked ? '' : 'locked'}">
+        <div class="badge-row-icon">${b.icon}</div>
+        <div class="badge-row-info">
+          <div class="badge-row-name ${isUnlocked ? 'unlocked' : ''}">${b.name}</div>
+          <div class="badge-row-desc">${b.desc}</div>
+        </div>
+        <div class="badge-row-level" style="${isCurrent ? 'background:#0A2218;color:var(--teal)' : ''}">
+          Nv ${lvl}${isUnlocked ? ' ✓' : ''}
+        </div>
+      </div>`;
+  }).join('');
+
+  // Résumé : icônes des badges débloqués + compteur
+  const icons = ALL_BADGES.filter(b => unlocked.has(b.id)).map(b => b.icon).join('').slice(0, 5) || '🏅';
+  const count = unlocked.size;
+  document.getElementById('badges-summary-icons').textContent = icons;
+  document.getElementById('badges-summary-label').textContent = `${count}/${ALL_BADGES.length} badges`;
+}
+
+/** Affiche les badges sous forme de chips (écran stats). */
+function renderBadgesRow(containerId, stats) {
+  const el       = document.getElementById(containerId);
+  if (!el) return;
+  const unlocked = new Set(stats.unlockedBadges);
+  el.innerHTML   = ALL_BADGES.map(b =>
+    `<div class="badge-chip ${unlocked.has(b.id)?'unlocked':''}" title="${b.desc}">${b.icon} ${b.name}</div>`
+  ).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   MULTIJOUEUR LOCAL
+   Flux : multi-setup → player-transition → game (moteur solo) → … → multi-result
+══════════════════════════════════════════════════════════════════════ */
+const PLAYER_COLORS = ['#4ECDC4','#FF6B35','#A78BFA','#34D399'];
+
+let mpPlayers   = [];       // [{ name, color, coins, history }]
+let mpCurrent   = 0;        // index du joueur actif
+let mpMode      = 'normal';
+let mpQuestions = [];       // mêmes questions pour tous les joueurs
+let isMpGame    = false;    // distingue mode solo vs multi
+
+/** Initialise le setup multijoueur à l'affichage de l'écran. */
+function initMultiSetup() {
+  setPlayerCount(2);
+  setMpMode('normal');
+}
+
+/** Met à jour les champs de noms selon le nombre de joueurs choisi. */
+function setPlayerCount(n) {
+  [2,3,4].forEach(i => {
+    const btn = document.getElementById(`mp-btn-${i}`);
+    if (btn) btn.className = 'btn-mode' + (i === n ? ' sel-normal' : '');
+  });
+  const wrap = document.getElementById('player-inputs');
+  if (!wrap) return;
+  // Champs vides — le placeholder invite à saisir le pseudo
+  wrap.innerHTML = Array.from({length: n}, (_, i) => `
+    <div class="player-input-row">
+      <div class="player-color-dot" style="background:${PLAYER_COLORS[i]}"></div>
+      <input class="player-name-input" id="mp-name-${i}"
+        placeholder="Pseudo du joueur ${i+1}" value="" maxlength="20"/>
+    </div>`).join('');
+  // Focus sur le premier champ
+  setTimeout(() => { const f = document.getElementById('mp-name-0'); if(f) f.focus(); }, 100);
+}
+
+/** Sélectionne le mode de questions pour le multijoueur. */
+function setMpMode(m) {
+  mpMode = m;
+  ['normal','hard','capital'].forEach(id => {
+    const btn = document.getElementById('mp-mode-' + id);
+    if (btn) btn.className = 'btn-mode' + (m === id ? ' sel-normal' : '');
+  });
+}
+
+/** Lance la partie multijoueur. */
+function startMulti() {
+  const inputs = document.querySelectorAll('.player-name-input');
+  mpPlayers = Array.from(inputs).map((el, i) => ({
+    name:    el.value.trim() || `Joueur ${i+1}`,
+    color:   PLAYER_COLORS[i],
+    coins:   0,
+    history: [],
+  }));
+  mpCurrent = 0;
+  isMpGame  = true;
+  mode      = mpMode;
+
+  /* Questions UNIQUES par joueur :
+     On tire nbJoueurs × TOTAL pays sans remise depuis le pool,
+     puis on découpe en tranches — chaque joueur a ses propres pays. */
+  const n         = mpPlayers.length;
+  const needed    = n * TOTAL;
+  const optCount  = mode === 'hard' ? 2 : 4;
+
+  // Pool global mélangé — si pas assez de pays, on répète le mélange
+  let globalPool = shuffle(COUNTRIES);
+  while (globalPool.length < needed) globalPool = [...globalPool, ...shuffle(COUNTRIES)];
+  globalPool = globalPool.slice(0, needed);
+
+  // On construit les questions de chaque joueur depuis sa tranche exclusive
+  mpPlayers.forEach((p, pi) => {
+    const slice = globalPool.slice(pi * TOTAL, (pi + 1) * TOTAL);
+    p.questions = slice.map(country => {
+      const wrong = shuffle(COUNTRIES.filter(c => c.name !== country.name))
+                      .slice(0, optCount - 1).map(c => c.name);
+      return { country, options: shuffle([country.name, ...wrong]) };
+    });
+  });
+
+  // mpQuestions pointe vers les questions du joueur courant (mis à jour dans startPlayerTurn)
+  mpQuestions = mpPlayers[0].questions;
+  showPlayerTransition(0);
+}
+
+/** Affiche l'écran de passage de tour. */
+function showPlayerTransition(idx) {
+  const p     = mpPlayers[idx];
+  const emojis = ['🟦','🟧','🟪','🟩'];
+  document.getElementById('pt-emoji').textContent = emojis[idx] || '🎮';
+  document.getElementById('pt-title').textContent = `C'est ton tour, ${p.name} !`;
+  document.getElementById('pt-sub').textContent   = idx === 0
+    ? 'La partie commence — bonne chance !'
+    : 'Passe l\'appareil et appuie quand tu es prêt.';
+  showScreen('player-transition');
+}
+
+/** Démarre le tour du joueur courant en réinitialisant le moteur solo. */
+function startPlayerTurn() {
+  // Charge les questions exclusives du joueur courant
+  questions     = mpPlayers[mpCurrent].questions;
+  idx           = 0;
+  coins         = 0;
+  streak        = 0;
+  speedCount    = 0;
+  consecutiveOk = 0;
+  selected      = null;
+  history       = [];
+  jokerUsed     = false;
+
+  // Barre joueur actif
+  let bar = document.getElementById('mp-active-bar');
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id        = 'mp-active-bar';
+    bar.className = 'active-player-bar';
+    const gameScreen = document.getElementById('screen-game');
+    gameScreen.insertBefore(bar, gameScreen.querySelector('.top-bar').nextSibling);
+  }
+  const p = mpPlayers[mpCurrent];
+  bar.style.borderColor = 'var(--teal)';
+  bar.innerHTML = `
+    <div class="active-player-name">${p.name}</div>
+    <div style="font-size:12px;color:var(--gray)">Joueur ${mpCurrent+1} / ${mpPlayers.length}</div>`;
+
+  renderQuestion();
+  showScreen('game');
+}
+
+/** Affiche le classement final multijoueur. */
+function showMultiResult() {
+  const bar = document.getElementById('mp-active-bar');
+  if (bar) bar.remove();
+
+  const sorted = [...mpPlayers].sort((a,b) => b.coins - a.coins);
+  const medals  = ['🥇','🥈','🥉','🏅'];
+
+  document.getElementById('mr-medal').textContent  = '🏆';
+  document.getElementById('mr-winner').textContent =
+    `${sorted[0].name} remporte la partie avec ${sorted[0].coins} 🪙 !`;
+
+  document.getElementById('mr-scoreboard').innerHTML = sorted.map((p, i) => {
+    return `
+      <div class="scoreboard-row ${i===0?'leader':''}">
+        <div class="scoreboard-rank">${medals[i]||'🏅'}</div>
+        <div class="scoreboard-pname">${p.name}</div>
+        <div class="scoreboard-pts">${p.coins} 🪙</div>
+      </div>`;
+  }).join('');
+
+  SFX.result();
+  isMpGame  = false;
+  mpPlayers = [];
+  showScreen('multi-result');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   CONFIGURATION
+══════════════════════════════════════════════════════════════════════ */
+const TOTAL       = 10;
+const TIMER_SEC   = 15;
+const CIRCUMFERENCE = 163.4; // 2π × 26
+
+/* ══════════════════════════════════════════════════════════════════════
+   ÉTAT COURANT DU JEU
+══════════════════════════════════════════════════════════════════════ */
+let questions         = [];
+let idx               = 0;
+let coins             = 0;
+let streak            = 0;
+let selected          = null;
+let history           = [];
+let hintsRevealed     = [];
+let mode              = 'normal';
+let chosenRegion      = 'all';
+let timerInterval     = null;
+let timeLeft          = TIMER_SEC;
+let questionStartTime = 0;
+let soundMuted        = false;
+let jokerUsed         = false;
+let speedCount        = 0;           // bonus vitesse en cours de partie
+let consecutiveOk     = 0;           // pour déclencher question bonus
+
+/* ══════════════════════════════════════════════════════════════════════
+   PERSISTENCE — localStorage
+══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Charge les statistiques sauvegardées depuis le localStorage.
+ * @returns {Object} objet stats avec valeurs par défaut si absent
+ */
+function loadStats() {
+  try {
+    return JSON.parse(localStorage.getItem('afrikaQuizStats')) || defaultStats();
+  } catch { return defaultStats(); }
+}
+
+/** @returns {Object} statistiques vides */
+function defaultStats() {
+  return {
+    gamesPlayed: 0,
+    bestScore:   0,
+    bestStreak:  0,
+    totalCorrect: 0,
+    totalAnswered: 0,
+    perfectGames: 0,
+    maxSpeedInGame: 0,
+    xp: 0,
+    unlockedBadges: [],
+    regionStats: {},    // { regionName: { correct, total } }
+    countryErrors: {},  // { countryName: errorCount }
+  };
+}
+
+/** Sauvegarde les stats dans le localStorage. */
+function saveStats(s) {
+  try { localStorage.setItem('afrikaQuizStats', JSON.stringify(s)); } catch {}
+}
+
+/**
+ * Met à jour les stats après une partie et retourne les nouveaux badges.
+ * @param {Array}  historyArr - historique de la partie
+ * @param {number} totalCoins - pièces obtenues
+ * @returns {Array} liste des ids de badges nouvellement débloqués
+ */
+function updateStats(historyArr, totalCoins) {
+  const s = loadStats();
+  s.gamesPlayed++;
+  s.bestScore  = Math.max(s.bestScore, totalCoins);
+  s.xp        += Math.max(0, totalCoins) * 2 + 20; // XP = coins×2 + 20 base
+
+  // Réussite globale
+  const partyCorrect = historyArr.filter(h => h.right).length;
+  s.totalCorrect  += partyCorrect;
+  s.totalAnswered += historyArr.length;
+
+  // Parties parfaites
+  if (partyCorrect === TOTAL) s.perfectGames++;
+
+  // Meilleure série
+  let curStreak = 0, maxS = 0;
+  historyArr.forEach(h => { curStreak = h.right ? curStreak + 1 : 0; maxS = Math.max(maxS, curStreak); });
+  s.bestStreak = Math.max(s.bestStreak, maxS);
+
+  // Max bonus vitesse en une partie
+  s.maxSpeedInGame = Math.max(s.maxSpeedInGame, speedCount);
+
+  // Stats par région
+  historyArr.forEach(h => {
+    const r = h.country.region;
+    if (!s.regionStats[r]) s.regionStats[r] = { correct: 0, total: 0 };
+    s.regionStats[r].total++;
+    if (h.right) s.regionStats[r].correct++;
+    // Taux en %
+    s.regionStats[r].rate = Math.round(s.regionStats[r].correct / s.regionStats[r].total * 100);
+  });
+
+  // Erreurs par pays
+  historyArr.filter(h => !h.right).forEach(h => {
+    s.countryErrors[h.country.name] = (s.countryErrors[h.country.name] || 0) + 1;
+  });
+
+  // Vérification des nouveaux badges
+  const prev = new Set(s.unlockedBadges);
+  ALL_BADGES.forEach(b => { if (!prev.has(b.id) && b.check(s)) s.unlockedBadges.push(b.id); });
+  const newBadges = s.unlockedBadges.filter(id => !prev.has(id));
+
+  saveStats(s);
+  return newBadges;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   AUDIO — Web Audio API
+══════════════════════════════════════════════════════════════════════ */
+let audioCtx = null;
+
+/** Crée ou retourne l'AudioContext unique. */
+function getAudioCtx() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+/**
+ * Joue une séquence de notes synthétiques.
+ * @param {number[]} freqs    - fréquences successives (Hz)
+ * @param {number}   duration - durée totale (s)
+ * @param {string}   type     - forme d'onde
+ * @param {number}   gain     - volume 0-1
+ */
+function playTone(freqs, duration, type = 'sine', gain = 0.18) {
+  if (soundMuted) return;
+  try {
+    const ctx  = getAudioCtx();
+    const step = duration / freqs.length;
+    freqs.forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const vol = ctx.createGain();
+      osc.connect(vol); vol.connect(ctx.destination);
+      osc.type = type; osc.frequency.value = freq;
+      vol.gain.setValueAtTime(gain, ctx.currentTime + i * step);
+      vol.gain.linearRampToValueAtTime(0, ctx.currentTime + (i + 1) * step);
+      osc.start(ctx.currentTime + i * step);
+      osc.stop (ctx.currentTime + (i + 1) * step);
+    });
+  } catch(e) {}
+}
+
+const SFX = {
+  correct: () => playTone([523,659,784,1047], 0.5, 'sine', 0.18),
+  wrong:   () => playTone([330,220], 0.4, 'square', 0.12),
+  speed:   () => playTone([1047,1319], 0.3, 'sine', 0.15),
+  timeout: () => playTone([180,150], 0.5, 'sawtooth', 0.14),
+  result:  () => playTone([523,659,784,1047,784,1047], 1.0, 'sine', 0.16),
+  tick:    () => playTone([880], 0.08, 'sine', 0.08),
+  click:   () => playTone([440], 0.1, 'sine', 0.1),
+  bonus:   () => playTone([659,784,1047,1319], 0.4, 'sine', 0.15),
+  badge:   () => playTone([523,659,784,1047,1319], 0.6, 'sine', 0.14),
+};
+
+function toggleMute() {
+  soundMuted = !soundMuted;
+  document.getElementById('btn-mute').textContent = soundMuted ? '🔇' : '🔊';
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   THÈME CLAIR / SOMBRE
+══════════════════════════════════════════════════════════════════════ */
+function toggleTheme() {
+  const html = document.documentElement;
+  const isDark = html.getAttribute('data-theme') === 'dark';
+  html.setAttribute('data-theme', isDark ? 'light' : 'dark');
+  document.getElementById('btn-theme').textContent = isDark ? '☀️' : '🌙';
+  try { localStorage.setItem('afrikaQuizTheme', isDark ? 'light' : 'dark'); } catch {}
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   UTILITAIRES
+══════════════════════════════════════════════════════════════════════ */
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+/** Affiche un toast temporaire en bas de l'écran. */
+function showToast(msg) {
+  const old = document.querySelector('.toast');
+  if (old) old.remove();
+  const t = document.createElement('div');
+  t.className = 'toast'; t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   CONSTRUCTION DES QUESTIONS
+══════════════════════════════════════════════════════════════════════ */
+
+/**
+ * Génère TOTAL questions selon le mode et la région sélectionnée.
+ * - normal / hard   : question = "Quel pays pour ce drapeau ?"
+ * - capital         : question = "Ce pays a cette capitale, lequel ?"
+ * - region          : piochage dans la sous-région choisie
+ */
+function buildQuestions() {
+  const optCount = mode === 'hard' ? 2 : 4;
+
+  // Pool filtré par région si besoin
+  let pool = (mode === 'region' && chosenRegion !== 'all')
+    ? COUNTRIES.filter(c => c.region === chosenRegion)
+    : COUNTRIES;
+
+  // Si pool trop petit, compléter avec le reste
+  if (pool.length < TOTAL) pool = COUNTRIES;
+
+  return shuffle(pool).slice(0, TOTAL).map(country => {
+    const wrong = shuffle(COUNTRIES.filter(c => c.name !== country.name))
+                    .slice(0, optCount - 1).map(c => c.name);
+    return { country, options: shuffle([country.name, ...wrong]) };
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   NAVIGATION
+══════════════════════════════════════════════════════════════════════ */
+function showScreen(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById('screen-' + name);
+  el.classList.add('active');
+  el.style.animation = 'none'; el.offsetHeight; el.style.animation = '';
+
+  // Remet la card de jeu à son état normal si on quitte le jeu
+  if (name !== 'game') {
+    const card = document.querySelector('#screen-game .card');
+    if (card) { card.style.opacity = '1'; card.style.transform = 'translateX(0)'; card.style.transition = ''; }
+  }
+
+  // Rafraîchit les écrans à contenu dynamique
+  if (name === 'intro')       refreshIntro();
+  if (name === 'stats')       refreshStats();
+  if (name === 'multi-setup') initMultiSetup();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   ACCUEIL — mise à jour dynamique
+══════════════════════════════════════════════════════════════════════ */
+function refreshIntro() {
+  const s = loadStats();
+
+  // Record & parties
+  document.getElementById('best-score-val').textContent  = s.bestScore > 0 ? `${s.bestScore} 🪙` : '—';
+  document.getElementById('games-played-val').textContent = s.gamesPlayed;
+
+  // Niveau et XP
+  const { level, xpInLevel, xpForNext } = calcLevel(s.xp);
+  document.getElementById('level-badge').textContent = `Nv ${level}`;
+  document.getElementById('xp-bar').style.width      = Math.round(xpInLevel / xpForNext * 100) + '%';
+  document.getElementById('xp-label').textContent    = `${xpInLevel} / ${xpForNext} XP`;
+
+  // Badges — menu déroulant
+  renderBadgesDropdown(s);
+}
+
+/**
+ * Calcule le niveau et l'XP selon la formule exponentielle.
+ * @param {number} totalXP
+ */
+function calcLevel(totalXP) {
+  let level = 1, xp = totalXP;
+  while (true) {
+    const needed = level * 100;
+    if (xp < needed) return { level, xpInLevel: xp, xpForNext: needed };
+    xp -= needed; level++;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   STATISTIQUES
+══════════════════════════════════════════════════════════════════════ */
+function refreshStats() {
+  const s = loadStats();
+  document.getElementById('stat-games').textContent   = s.gamesPlayed;
+  document.getElementById('stat-best').textContent    = s.bestScore > 0 ? `${s.bestScore}🪙` : '—';
+  document.getElementById('stat-correct').textContent = s.totalAnswered
+    ? Math.round(s.totalCorrect / s.totalAnswered * 100) + '%' : '—';
+  document.getElementById('stat-streak').textContent  = s.bestStreak;
+
+  // Barres par région
+  const regions = ["Afrique du Nord","Afrique de l'Ouest","Afrique Centrale","Afrique de l'Est","Afrique Australe"];
+  const regionBarsEl = document.getElementById('region-bars');
+  regionBarsEl.innerHTML = regions.map(r => {
+    const rs   = s.regionStats[r];
+    const rate = rs ? rs.rate : 0;
+    const lbl  = rs ? `${rs.correct}/${rs.total} (${rate}%)` : 'Pas encore joué';
+    return `
+      <div class="region-bar-row">
+        <div class="region-bar-label"><span>${r}</span><span>${lbl}</span></div>
+        <div class="region-bar-track"><div class="region-bar-fill" style="width:${rate}%"></div></div>
+      </div>`;
+  }).join('');
+
+  // Pays les plus ratés
+  const worst = Object.entries(s.countryErrors)
+    .sort((a,b) => b[1]-a[1]).slice(0,5);
+  document.getElementById('worst-countries').innerHTML = worst.length
+    ? worst.map(([name, n]) => {
+        const c = COUNTRIES.find(x => x.name === name);
+        return `${c ? c.flag : ''} <b>${name}</b> — raté ${n} fois`;
+      }).join('<br>')
+    : '<span style="color:var(--gray)">Aucune erreur pour l\'instant !</span>';
+
+  renderBadgesRow('badges-row-stats', s);
+}
+
+function confirmReset() {
+  if (confirm('Réinitialiser toutes les statistiques ?')) {
+    saveStats(defaultStats());
+    refreshStats();
+    showToast('📊 Statistiques réinitialisées');
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   SÉLECTION DU MODE
+══════════════════════════════════════════════════════════════════════ */
+function selectMode(m) {
+  SFX.click();
+  mode = m;
+  const modes = ['normal','hard','capital','region','multi'];
+  modes.forEach(id => {
+    const el = document.getElementById('btn-' + id);
+    if (el) el.className = 'btn-mode' + (m === id ? ' sel-normal' : '');
+  });
+  document.getElementById('region-select-wrap').classList.toggle('visible', m === 'region');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   DÉMARRAGE D'UNE PARTIE
+══════════════════════════════════════════════════════════════════════ */
+function startGame() {
+  chosenRegion  = document.getElementById('region-select').value;
+  questions     = buildQuestions();
+  idx = 0; coins = 0; streak = 0; speedCount = 0; consecutiveOk = 0;
+  selected = null; history = []; jokerUsed = false;
+  updateCoinsDisplay();
+  renderQuestion();
+  showScreen('game');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   PIÈCES & SÉRIE
+══════════════════════════════════════════════════════════════════════ */
+function updateCoinsDisplay() {
+  document.getElementById('coins-display').textContent = coins;
+  const badge = document.getElementById('streak-badge');
+  if (streak >= 2) { badge.style.display = 'inline'; badge.textContent = '🔥×' + streak; }
+  else badge.style.display = 'none';
+}
+
+/** Modifie les pièces (minimum 0). */
+function addCoins(delta) {
+  coins = Math.max(0, coins + delta);
+  updateCoinsDisplay();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   JOKER 50/50
+══════════════════════════════════════════════════════════════════════ */
+/**
+ * Élimine 2 mauvaises options de la grille.
+ * Utilisation unique par partie.
+ */
+function useJoker() {
+  if (jokerUsed || selected !== null) return;
+  jokerUsed = true;
+  SFX.click();
+
+  const q       = questions[idx];
+  const correct = q.country.name;
+  const grid    = document.getElementById('options-grid');
+  const btns    = Array.from(grid.querySelectorAll('.btn-opt'));
+
+  // Trouve les boutons de mauvaises réponses
+  const wrong = btns.filter(b => b.textContent.replace(' ✓','').replace(' ✗','').trim() !== correct);
+  // En mode hard (2 options) on ne peut éliminer qu'1 mauvaise réponse, sinon 2
+  const maxElim = mode === 'hard' ? 1 : 2;
+  const toEliminate = shuffle(wrong).slice(0, Math.min(maxElim, wrong.length));
+
+  toEliminate.forEach(b => {
+    b.classList.add('eliminated');
+    b.disabled = true;
+  });
+
+  document.getElementById('btn-joker').disabled = true;
+  document.getElementById('btn-joker').classList.add('used');
+  showToast('🃏 Joker utilisé — 2 mauvaises réponses éliminées !');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   TIMER
+══════════════════════════════════════════════════════════════════════ */
+function startTimer() {
+  clearInterval(timerInterval);
+  timeLeft = TIMER_SEC; questionStartTime = Date.now();
+  updateTimerUI();
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateTimerUI();
+    if (timeLeft <= 4 && timeLeft > 0) SFX.tick();
+    if (timeLeft <= 0) { clearInterval(timerInterval); onTimeout(); }
+  }, 1000);
+}
+
+function stopTimer() { clearInterval(timerInterval); }
+
+function updateTimerUI() {
+  const ratio  = timeLeft / TIMER_SEC;
+  const offset = CIRCUMFERENCE * (1 - ratio);
+  const arc    = document.getElementById('timer-arc');
+  const num    = document.getElementById('timer-num');
+  arc.style.strokeDashoffset = offset;
+  if      (ratio > 0.5)  arc.style.stroke = 'var(--teal)';
+  else if (ratio > 0.25) arc.style.stroke = 'var(--orange)';
+  else                   arc.style.stroke = 'var(--red)';
+  num.textContent = timeLeft;
+  num.className   = 'timer-num' + (timeLeft <= 4 ? ' urgent' : '');
+}
+
+function onTimeout() {
+  if (selected !== null) return;
+  selected = '__timeout__';
+  const q = questions[idx];
+  SFX.timeout();
+  addCoins(-1); streak = 0; consecutiveOk = 0;
+  history.push({ country: q.country, right: false, chosen: null, timeout: true });
+  renderOptions('__timeout__');
+  spawnParticles(false);
+  showFeedback('timeout', `⏰ Temps écoulé ! C'était ${q.country.name}`);
+  showAnecdote(q.country);
+  setTimeout(nextQuestion, 2600);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   RENDU D'UNE QUESTION
+══════════════════════════════════════════════════════════════════════ */
+function renderQuestion() {
+  const q = questions[idx];
+
+  // Barre de progression
+  document.getElementById('q-num').textContent        = idx + 1;
+  document.getElementById('progress-bar').style.width  = (idx / TOTAL * 100) + '%';
+
+  // Badge du mode
+  const badge = document.getElementById('mode-badge');
+  const modeLabels = { normal:'🟢 Normal', hard:'🔥 Difficile', capital:'🏛️ Capitale', region:'📍 Région' };
+  badge.className   = 'mode-badge ' + mode;
+  badge.textContent = modeLabels[mode] || '';
+
+  // Question bonus toutes les 3 bonnes réponses consécutives
+  const isBonus = consecutiveOk > 0 && consecutiveOk % 3 === 0;
+  document.getElementById('bonus-banner').style.display = isBonus ? 'block' : 'none';
+  if (isBonus) SFX.bonus();
+
+  // Zone principale : drapeau ou capitale selon le mode
+  const flagEl = document.getElementById('flag-display');
+  const questionLabel = document.getElementById('question-label');
+
+  if (mode === 'capital') {
+    /* Mode capitale : affiche la ville, question = "À quel pays appartient cette capitale ?" */
+    flagEl.className   = 'flag-big';
+    flagEl.style.fontSize = '42px';
+    flagEl.textContent = `🏛️ ${q.country.capital}`;
+    questionLabel.textContent = 'À quel pays appartient cette capitale ?';
+  } else {
+    /* Modes normal / hard / région : affiche le drapeau */
+    flagEl.style.fontSize = '';
+    flagEl.textContent = q.country.flag;
+    flagEl.className   = mode === 'hard' ? 'flag-hard' : 'flag-big';
+    questionLabel.textContent = 'Quel est ce pays africain ?';
+  }
+
+  // Sous-région (visible en modes normal et région)
+  const regionLabel = document.getElementById('region-label');
+  regionLabel.textContent = (mode === 'normal' || mode === 'region')
+    ? `📍 ${q.country.region}` : '';
+
+  // Joker
+  const jokerBtn = document.getElementById('btn-joker');
+  jokerBtn.disabled = jokerUsed;
+  jokerBtn.className = 'btn-joker' + (jokerUsed ? ' used' : '');
+
+  // Réinitialisation
+  hintsRevealed = [];
+  renderHints();
+  renderOptions(null);
+
+  document.getElementById('feedback').style.display    = 'none';
+  document.getElementById('anecdote-box').style.display = 'none';
+  selected = null;
+  startTimer();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   INDICES
+══════════════════════════════════════════════════════════════════════ */
+function renderHints() {
+  const q   = questions[idx];
+  const row = document.getElementById('hints-row');
+
+  // En mode capitale, les indices montrent le drapeau et la région
+  let defs;
+  if (mode === 'capital') {
+    defs = [
+      { key:'flag',     label:'🏴 Drapeau',  value: q.country.flag },
+      { key:'initials', label:'📝 Initiales', value: q.country.initials },
+      { key:'region',   label:'📍 Région',    value: q.country.region },
+    ];
+  } else if (mode === 'hard') {
+    defs = [
+      { key:'flag',     label:'🏴 Voir le drapeau', value: q.country.flag },
+      { key:'initials', label:'📝 Initiales',        value: q.country.initials },
+      { key:'capital',  label:'🏛️ Capitale',         value: q.country.capital  },
+      { key:'hint',     label:'💡 Indice',            value: q.country.hint     },
+    ];
+  } else {
+    defs = [
+      { key:'initials', label:'📝 Initiales', value: q.country.initials },
+      { key:'capital',  label:'🏛️ Capitale',  value: q.country.capital  },
+      { key:'hint',     label:'💡 Indice',    value: q.country.hint     },
+    ];
+  }
+
+  row.innerHTML = defs.map(d => {
+    if (hintsRevealed.includes(d.key)) {
+      if (d.key === 'flag') return `<div class="hint-chip">🏴 Drapeau révélé</div>`;
+      return `<div class="hint-chip">${d.value}</div>`;
+    }
+    const costLabel = mode === 'hard' ? `<span class="hint-cost">−1🪙</span>` : '';
+    return `<button class="btn-hint" onclick="revealHint('${d.key}')">${d.label}${costLabel}</button>`;
+  }).join('');
+}
+
+function revealHint(key) {
+  if (hintsRevealed.includes(key) || selected !== null) return;
+  if (mode === 'hard') addCoins(-1);
+  hintsRevealed.push(key);
+  if (key === 'flag') document.getElementById('flag-display').classList.add('revealed');
+  SFX.click();
+  renderHints();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   OPTIONS
+══════════════════════════════════════════════════════════════════════ */
+function renderOptions(chosenAnswer) {
+  const q    = questions[idx];
+  const grid = document.getElementById('options-grid');
+  grid.innerHTML = q.options.map(opt => {
+    let cls = 'btn-opt', suffix = '';
+    if (chosenAnswer !== null) {
+      if (opt === q.country.name)    { cls += ' correct'; suffix = ' ✓'; }
+      else if (opt === chosenAnswer) { cls += ' wrong';   suffix = ' ✗'; }
+    }
+    const safe = opt.replace(/'/g, "\\'");
+    return `<button class="${cls}" onclick="pick('${safe}')"
+              ${chosenAnswer !== null ? 'disabled' : ''}>${opt}${suffix}</button>`;
+  }).join('');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   PICK — gestion d'un choix
+══════════════════════════════════════════════════════════════════════ */
+function pick(option) {
+  if (selected !== null) return;
+  stopTimer();
+  selected = option;
+
+  const q     = questions[idx];
+  const right = option === q.country.name;
+
+  // Détection question bonus (×2)
+  const isBonus    = consecutiveOk > 0 && consecutiveOk % 3 === 0;
+  const multiplier = isBonus ? 2 : 1;
+
+  // Bonus vitesse
+  const elapsed    = (Date.now() - questionStartTime) / 1000;
+  const speedBonus = right && elapsed <= 5 ? 1 : 0;
+  if (speedBonus) speedCount++;
+
+  const base  = right ? 3 : -1;
+  const delta = right ? (base + speedBonus) * multiplier : base;
+
+  addCoins(delta);
+  streak       = right ? streak + 1 : 0;
+  consecutiveOk = right ? consecutiveOk + 1 : 0;
+  history.push({ country: q.country, right, chosen: option, speedBonus, bonus: isBonus });
+
+  // Sons
+  if (right) { SFX.correct(); if (speedBonus) setTimeout(SFX.speed, 300); }
+  else SFX.wrong();
+
+  // Feedback visuel
+  let fbText;
+  if (right) {
+    const gained = `+${(3 + speedBonus) * multiplier}🪙`;
+    fbText = speedBonus ? `⚡ ${gained} — bonus vitesse !` : `🎉 Bravo ! ${gained}`;
+    if (isBonus) fbText += ' ×2 BONUS';
+  } else {
+    fbText = `❌ C'était ${q.country.name}`;
+  }
+  showFeedback(right ? 'good' : 'bad', fbText);
+
+  // Étiquette flottante du score
+  spawnBonusLabel(right ? `+${(3 + speedBonus) * multiplier}` : '-1', right);
+
+  renderOptions(option);
+  spawnParticles(right);
+  showAnecdote(q.country);
+
+  setTimeout(nextQuestion, 2600);
+}
+
+/** Passe à la question suivante avec animation de transition. */
+function nextQuestion() {
+  if (idx + 1 >= TOTAL) { showResult(); return; }
+
+  // Animation de sortie : la carte glisse vers la gauche
+  const card = document.querySelector('#screen-game .card');
+  card.style.transition  = 'opacity .25s ease, transform .25s ease';
+  card.style.opacity     = '0';
+  card.style.transform   = 'translateX(-24px)';
+
+  setTimeout(() => {
+    idx++;
+    renderQuestion();
+    // Animation d'entrée : la carte arrive depuis la droite
+    card.style.transition = 'none';
+    card.style.opacity    = '0';
+    card.style.transform  = 'translateX(24px)';
+    card.offsetHeight; // force reflow
+    card.style.transition = 'opacity .3s ease, transform .3s ease';
+    card.style.opacity    = '1';
+    card.style.transform  = 'translateX(0)';
+  }, 260);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   HELPERS UI
+══════════════════════════════════════════════════════════════════════ */
+
+/** Affiche le bandeau de feedback. */
+function showFeedback(type, text) {
+  const fb = document.getElementById('feedback');
+  fb.style.display = 'block';
+  fb.className     = 'feedback ' + type;
+  fb.textContent   = text;
+}
+
+/** Affiche l'anecdote du pays après la réponse. */
+function showAnecdote(country) {
+  const box = document.getElementById('anecdote-box');
+  box.style.display = 'block';
+  box.innerHTML = `<b>Le savais-tu ?</b> ${country.anecdote}`;
+}
+
+/** Fait flotter une étiquette de score depuis le centre de l'écran. */
+function spawnBonusLabel(text, positive) {
+  const el = document.createElement('div');
+  el.className   = 'float-bonus';
+  el.textContent = text;
+  el.style.color = positive ? 'var(--gold)' : 'var(--red)';
+  el.style.left  = '50%'; el.style.top = '40%';
+  document.body.appendChild(el);
+  setTimeout(() => el.remove(), 900);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   PARTICULES
+══════════════════════════════════════════════════════════════════════ */
+function spawnParticles(correct) {
+  const colors = correct ? ['#FFD700','#FF6B35','#4ECDC4','#A8FF78'] : ['#FF6B6B','#FF9A9A'];
+  const count  = correct ? 14 : 5;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('div');
+    p.className = 'particle';
+    const size  = 8 + Math.random() * 10;
+    p.style.cssText = `left:${20+Math.random()*60}%;top:45%;width:${size}px;height:${size}px;
+      background:${colors[Math.floor(Math.random()*colors.length)]};
+      animation-duration:${0.9+Math.random()*0.5}s;`;
+    document.body.appendChild(p);
+    setTimeout(() => p.remove(), 1400);
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   CARTE SVG — colorie les pays selon les résultats
+══════════════════════════════════════════════════════════════════════ */
+function colorMap(historyArr) {
+  // Réinitialise toutes les couleurs
+  document.querySelectorAll('#africa-map .country-path').forEach(p => {
+    p.classList.remove('correct-country','wrong-country');
+  });
+
+  historyArr.forEach(h => {
+    const path = document.querySelector(`#africa-map .country-path[data-name="${h.country.name}"]`);
+    if (path) path.classList.add(h.right ? 'correct-country' : 'wrong-country');
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   PARTAGE DU SCORE
+══════════════════════════════════════════════════════════════════════ */
+function shareScore() {
+  const ok  = history.filter(h => h.right).length;
+  const txt = `🌍 AfrikaQuiz — J'ai fait ${coins}🪙 avec ${ok}/10 bonnes réponses ! Mode : ${mode}. Tu peux faire mieux ?`;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(txt).then(() => showToast('✅ Score copié dans le presse-papier !'));
+  } else {
+    prompt('Copie ce texte :', txt);
+  }
+  SFX.click();
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   RÉSULTAT — dispatch solo vs multijoueur
+══════════════════════════════════════════════════════════════════════ */
+function showResult() {
+  stopTimer();
+  const bar = document.getElementById('mp-active-bar');
+
+  // ── MODE MULTIJOUEUR ─────────────────────────────────────────────
+  if (isMpGame) {
+    if (bar) bar.remove();
+    mpPlayers[mpCurrent].coins   = coins;
+    mpPlayers[mpCurrent].history = [...history];
+    mpCurrent++;
+    if (mpCurrent < mpPlayers.length) {
+      showPlayerTransition(mpCurrent);
+    } else {
+      showMultiResult();
+    }
+    return;
+  }
+
+  // ── MODE SOLO ────────────────────────────────────────────────────
+  if (bar) bar.remove();
+
+  const ok = history.filter(h =>  h.right).length;
+  const ko = history.filter(h => !h.right && !h.timeout).length;
+  const to = history.filter(h =>  h.timeout).length;
+
+  const medal = coins >= 28 ? '🏆' : coins >= 18 ? '🥈' : coins >= 8 ? '🥉' : '🎯';
+  const msg   = coins >= 28 ? "Expert absolu de l'Afrique ! 🌍"
+              : coins >= 18 ? "Très bon score, tu connais bien l'Afrique !"
+              : coins >= 8  ? "Pas mal ! Continue à explorer !"
+              :               "Révise ta géo africaine, courage ! 💪";
+
+  SFX.result();
+
+  document.getElementById('result-medal').textContent     = medal;
+  document.getElementById('result-msg').textContent       = msg;
+  document.getElementById('result-coins-val').textContent = '🪙 ' + coins;
+  document.getElementById('result-coins-sub').innerHTML   =
+    `✅ ${ok} correctes &nbsp;·&nbsp; ❌ ${ko} ratées` +
+    (to ? ` &nbsp;·&nbsp; ⏰ ${to} expiré${to>1?'s':''}` : '');
+
+  const newBadgeIds = updateStats(history, coins);
+
+  const s = loadStats();
+  const { level, xpInLevel, xpForNext } = calcLevel(s.xp);
+  const xpGained = Math.max(0, coins) * 2 + 20;
+  document.getElementById('xp-result-label').textContent = `+${xpGained} XP — Niveau ${level}`;
+  setTimeout(() => {
+    document.getElementById('xp-result-bar').style.width = Math.round(xpInLevel / xpForNext * 100) + '%';
+  }, 200);
+
+  const newBadgesEl = document.getElementById('new-badges');
+  if (newBadgeIds.length > 0) {
+    SFX.badge();
+    newBadgesEl.innerHTML =
+      `<div style="width:100%;font-size:12px;color:var(--gold);text-align:center;margin-bottom:4px;font-weight:700;">🎖 Nouveaux badges !</div>` +
+      newBadgeIds.map((id, i) => {
+        const b = ALL_BADGES.find(x => x.id === id);
+        return `<div class="new-badge-item" style="animation-delay:${i*0.15}s">
+          <div class="badge-icon">${b.icon}</div>
+          <span class="badge-name">${b.name}</span>
+        </div>`;
+      }).join('');
+  } else {
+    newBadgesEl.innerHTML = '';
+  }
+
+  colorMap(history);
+
+  document.getElementById('history-list').innerHTML = history.map((h, i) => {
+    const cls  = h.timeout ? 'to' : h.right ? 'ok' : 'ko';
+    const pts  = h.timeout ? '⏰' : h.right ? `+${(3+(h.speedBonus||0))*(h.bonus?2:1)}` : '-1';
+    const sub  = h.timeout   ? ' (temps écoulé)'
+               : !h.right     ? ` (tu as dit : ${h.chosen})`
+               : h.speedBonus ? ' ⚡ rapide' : '';
+    const bonusTip = h.bonus && h.right ? ' ★bonus' : '';
+    return `<div class="history-item ${cls}" style="animation-delay:${i*0.04}s">
+      <span class="history-flag">${h.country.flag}</span>
+      <span class="history-name"><b>${h.country.name}</b>${sub||bonusTip?`<span>${sub}${bonusTip}</span>`:''}</span>
+      <span class="history-pts ${cls}">${pts}</span>
+    </div>`;
+  }).join('');
+
+  showScreen('result');
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+   INITIALISATION AU CHARGEMENT
+══════════════════════════════════════════════════════════════════════ */
+(function init() {
+  try {
+    const theme = localStorage.getItem('afrikaQuizTheme');
+    if (theme) {
+      document.documentElement.setAttribute('data-theme', theme);
+      document.getElementById('btn-theme').textContent = theme === 'light' ? '☀️' : '🌙';
+    }
+  } catch {}
+
+  refreshIntro();
+  initMultiSetup(); // prépare le setup multijoueur
+})();
+</script>
+</body>
+</html>
